@@ -248,7 +248,7 @@ fn test_v8_6_policy_count_follows_updates_and_removal() {
 // ---- ending every session ----
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'SESSION: call not allowed')]
 fn test_v8_6_revoke_all_ends_sessions() {
     let a = deploy(kp(1111));
     let t = token(a);
@@ -275,14 +275,14 @@ fn test_v8_6_session_added_after_revoke_all_works() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'SHHH: caller != self')]
 fn test_v8_6_revoke_all_needs_the_account() {
     let a = deploy(kp(1111));
     acc(a).revoke_all_session_keys();
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'SESSION: call not allowed')]
 fn test_v8_6_session_cannot_revoke_all() {
     let a = deploy(kp(1111));
     let k = kp(2222);
@@ -319,7 +319,7 @@ fn rotated_after_theft() -> (ContractAddress, KP, KP, felt252) {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'SESSION: call not allowed')]
 fn test_v8_6_rotation_ends_sessions() {
     let (a, back, _, _) = rotated_after_theft();
     run_session(a, T0 + 30 * DAY, 2, back, send(token(a), 1));
@@ -353,7 +353,7 @@ fn test_v8_6_recovery_to_an_unregistered_kind_is_refused_at_start() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'OWNERS: duplicate pubkey_hash')]
 fn test_v8_6_recovery_to_an_existing_key_is_refused_at_start() {
     let g = kp(3333);
     let a = with_guardian(kp(1111), g);
@@ -380,7 +380,7 @@ fn test_v8_6_expired_recovery_can_be_started_again_and_finishes() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'H1: subcall failed')]
 fn test_v8_6_live_recovery_cannot_be_replaced() {
     let (g, first, second) = (kp(3333), kp(4444), kp(5555));
     let a = with_guardian(kp(1111), g);
@@ -452,7 +452,7 @@ fn test_v8_6_recovery_can_restart_after_a_rotation() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected: 'SESSION: call not allowed')]
 fn test_v8_6_recovery_ends_sessions() {
     let (g, new, k) = (kp(3333), kp(4444), kp(2222));
     let a = with_guardian(kp(1111), g);

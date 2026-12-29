@@ -134,7 +134,7 @@ fn test_v8_6_rotating_a_stolen_key_drops_its_upgrade() {
 
 /// A class that can't take over would leave the wallet without a signer.
 #[test]
-#[should_panic]
+#[should_panic(expected: 'ENTRYPOINT_NOT_FOUND')]
 fn test_v8_6_upgrade_to_a_class_that_does_not_accept_reverts() {
     let a = deploy(kp(1111));
     let class = class_of("Target");

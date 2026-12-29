@@ -65,7 +65,7 @@ const pub = (pk: string) => ec.starkCurve.getStarkKey(pk);
 type W = { address: string; kind: string; pk: string };
 type State = {
   w: Record<string, W>; keys: Record<string, string>; ops: Record<string, string>;
-  done: Record<string, string>; fees: string; log: string[]; before: Record<string, string>;
+  done: Record<string, string>; pending?: Record<string, string>; fees: string; log: string[]; before: Record<string, string>;
 };
 const FILE = env('STATE');
 const st: State = existsSync(FILE)
@@ -80,8 +80,21 @@ const relayer = new Account({
 const CHAIN = await provider.getChainId();
 if (BigInt(CHAIN) !== BigInt(text('SN_MAIN'))) throw new Error(`unexpected chain ${CHAIN}`);
 
+/** The name of a check in the log, without the reason in parentheses. */
+const nameOf = (line: string) => line.slice(5).replace(/ \([^()]*\)$/, '');
+const passed = new Set(st.log.filter((l) => l.startsWith('ok')).map(nameOf));
+const seen = new Set<string>();
+
+/**
+ * A check that passed in an earlier run is not asked again: later steps change
+ * balances and end sessions, so it could no longer hold.
+ */
 function check(ok: boolean, what: string) {
   const line = `${ok ? 'ok  ' : 'FAIL'} ${STAGE} ${what}`;
+  const name = nameOf(line);
+  if (seen.has(name)) throw new Error(`two checks are called "${name}"`);
+  seen.add(name);
+  if (passed.has(name)) return;
   console.log(line);
   st.log.push(line);
   save();
@@ -94,19 +107,30 @@ const num = async (...a: Parameters<typeof call>) => BigInt((await call(...a))[0
 const allowance = (token: string, owner: string, spender: string) =>
   num(token, 'allowance', [owner, spender]);
 
-/** Sends once. A step already done in an earlier run is skipped. */
+/**
+ * Sends once. A step is done when its transaction succeeded. If the run stops
+ * while it waits, the next run waits for the same transaction. If it reverted,
+ * the next run sends it again.
+ */
 async function send(name: string, calls: Call[]): Promise<string> {
   if (st.done[name]) return st.done[name];
-  // Without `tip`, starknet.js copies the going rate: once it paid 13 times the fee.
-  const { transaction_hash } = await relayer.execute(calls, { tip: 0 });
-  st.done[name] = transaction_hash;
-  save();
+  st.pending ??= {};
+  if (!st.pending[name]) {
+    // Without `tip`, starknet.js copies the going rate: once it paid 13 times the fee.
+    st.pending[name] = (await relayer.execute(calls, { tip: 0 })).transaction_hash;
+    save();
+  }
+  const transaction_hash = st.pending[name];
   const r: any = await provider.waitForTransaction(transaction_hash, {
     retryInterval: 1000, successStates: ['ACCEPTED_ON_L2', 'ACCEPTED_ON_L1'],
   });
+  const ok = r.execution_status === 'SUCCEEDED';
   st.fees = String(BigInt(st.fees) + BigInt(r.actual_fee?.amount ?? 0));
+  delete st.pending[name];
+  if (ok) st.done[name] = transaction_hash;
+  save();
   console.log(`     ${name} ${transaction_hash} fee ${Number(BigInt(r.actual_fee.amount)) / 1e18}`);
-  check(r.execution_status === 'SUCCEEDED', `${name} succeeded`);
+  check(ok, `${name} succeeded`);
   return transaction_hash;
 }
 
@@ -122,6 +146,7 @@ async function before(step: string, address: string): Promise<bigint> {
  * contract: some relayer accounts hide the reason of an inner failure.
  */
 async function refused(what: string, [one]: [Call], reason: string) {
+  if (passed.has(`${STAGE} refused: ${what}`)) return;
   let said = '';
   try { await provider.callContract(one, 'latest'); } catch (e: any) { said = String(e?.message ?? e); }
   const inHex = Buffer.from(reason).toString('hex');
@@ -435,8 +460,7 @@ async function multisig(pay: Call) {
   await send('multisig: the guardian starts a recovery', [await outside(M, G, [
     c(M, 'initiate_recovery', '0x3', ...plain(keys.rescued, 'rescued'))])]);
   await send('multisig: one owner cancels it', [await outside(M, S, [c(M, 'cancel_recovery', '0x0')])]);
-  check((await call(M, 'get_pending_recovery')).some((x) => BigInt(x) === BigInt(text('OWNER'))) === false,
-    'multisig: no recovery is left');
+  check(BigInt((await call(M, 'get_pending_recovery'))[3]) === 0n, 'multisig: no recovery is left'); // is_active
 }
 
 async function oldMultisig(pay: Call) {
@@ -535,7 +559,7 @@ await stages[STAGE]().catch((e: any) => {
   const said = String(e?.message ?? e);
   check(false, `stopped by an error: ${said.match(/\('[^']+'\)/)?.[0] ?? said.slice(0, 300)}`);
 });
-// A resumed run repeats checks: the last result of each one counts.
-const last = new Map(st.log.map((l) => [l.slice(5).replace(/ \([^()]*\)$/, ''), l.startsWith('ok')]));
+// The last result of each check counts.
+const last = new Map(st.log.map((l) => [nameOf(l), l.startsWith('ok')]));
 const failed = [...last.values()].filter((ok) => !ok).length;
 console.log(`${last.size} checks, ${failed} failed, ${Number(BigInt(st.fees)) / 1e18} STRK in fees`);
