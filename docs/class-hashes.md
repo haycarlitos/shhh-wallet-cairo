@@ -62,9 +62,9 @@ upgrade.
 | `EIP712Secp256k1Verifier` | `0x072a3f77e8c28bfea2ade91ec3fb83b6290169d1ed8c1b2396704231841c6474`        | EIP-712 typed-data (V8.2)                                |
 | `P256Verifier`            | `0x01b600709af54c8838e5f18ddad3a26feeb47cb124c239f55a0f1b7a780e2d8a`        | Raw P-256 owner signer (V8.2)                            |
 | `WebAuthnP256Verifier`    | `0x074f6efd2af9025cd8cab41a4565bc73b6ef097214c31352838fcdbac0a44657`        | WebAuthn envelope (passkeys / Face ID) (V8.2)            |
-| `JwtES256AppleVerifier`   | `0x002efce875fa3e73e04d825d8ebade53e188cc995dfe0c55a6a2f7fa6c59f497`        | Sign in with Apple — single-tenant (V8.2)                |
-| `JwtES256AppleSubVerifier`| `0x06b67762218a25fdd28e25b063480893a5cef9cdeecbc663e32d444d5734c471`        | Sign in with Apple — multi-tenant (sub-bound) (V8.2)     |
-| `Bls12_381MinSigVerifier` | `0x02623721e74a9ad3e0ba639065f5631a09bf900913de6ab21ea6984973cd2cd1`        | BLS12-381 min-sig-size (drand DST) (V8.2)                |
+| `JwtES256AppleVerifier`   | `0x002efce875fa3e73e04d825d8ebade53e188cc995dfe0c55a6a2f7fa6c59f497`        | ES256 identity tokens, one key per user (V8.2). Not real Sign in with Apple, which uses RS256 |
+| `JwtES256AppleSubVerifier`| `0x06b67762218a25fdd28e25b063480893a5cef9cdeecbc663e32d444d5734c471`        | ES256 identity tokens bound to `sub` (V8.2). Same limit |
+| `Bls12_381MinSigVerifier` | `0x02623721e74a9ad3e0ba639065f5631a09bf900913de6ab21ea6984973cd2cd1`        | BLS12-381 min-sig-size (drand DST) (V8.2). Not usable: the signature is over the network's limit |
 | `StarkSnip12Verifier`     | `0x017884125977631bee198b34cd3e3fcf975a543e453c8b996a818910a964b5e`        | STARK ECDSA over a SNIP-12 `Approval{Wallet, Hash}` wrapper: what Starknet browser wallets (Bramble, Braavos, Ready/Argent, OpenZeppelin accounts) sign with `wallet_signTypedData`. The Starknet twin of `EIP712Secp256k1Verifier`. Declared 2026-10-14. |
 
 ## Deprecated V8.0 / V8.1 classes (kept declared for legacy recognition)
