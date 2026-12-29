@@ -29,7 +29,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { RpcProvider, Account, ec, hash, shortString } from 'starknet';
+import { RpcProvider, Account, ec, hash, CairoBytes31 } from 'starknet';
 import { computeSnip12Hash, type OutsideExecution } from './snip12-hash';
 
 const PHASE = (process.argv.includes('--phase') ? process.argv[process.argv.indexOf('--phase') + 1] : 'a').toLowerCase();
@@ -43,12 +43,12 @@ const ACCOUNTS_NETWORK = process.env.ACCOUNTS_NETWORK ?? 'alpha-mainnet';
 const DEPLOYER = process.env.SNCAST_ACCOUNT ?? 'deployer_oz';
 
 const STATE_FILE = new URL('./.test13-state.json', import.meta.url).pathname;
-const CHAIN_ID = shortString.encodeShortString('SN_MAIN');
-const ANY_CALLER = BigInt(shortString.encodeShortString('ANY_CALLER'));
-const V2_SNIP12 = BigInt(shortString.encodeShortString('V2_SNIP12'));
-const STARK = shortString.encodeShortString('STARK');
-const ROLE_OWNER = shortString.encodeShortString('OWNER');
-const ROLE_GUARDIAN = shortString.encodeShortString('GUARDIAN');
+const CHAIN_ID = CairoBytes31.fromText('SN_MAIN').toHexString();
+const ANY_CALLER = BigInt(CairoBytes31.fromText('ANY_CALLER').toHexString());
+const V2_SNIP12 = BigInt(CairoBytes31.fromText('V2_SNIP12').toHexString());
+const STARK = CairoBytes31.fromText('STARK').toHexString();
+const ROLE_OWNER = CairoBytes31.fromText('OWNER').toHexString();
+const ROLE_GUARDIAN = CairoBytes31.fromText('GUARDIAN').toHexString();
 const OP_PROPOSED_SEL = hash.getSelectorFromName('OpProposed');
 
 type Felt = string;
@@ -161,7 +161,7 @@ async function phaseA(): Promise<void> {
   const keys = { ownerPk: genPk(), guardianPk: genPk(), recoveryPk: genPk() };
 
   console.log('PHASE A — deploy V8.4 wallet + propose guardian (starts 48h clock)\n');
-  const ctor: Felt[] = [hx(STARK), hx(STARK_VERIFIER_CLASS), hx(1), hx(pub(keys.ownerPk)), hx(shortString.encodeShortString('primary'))];
+  const ctor: Felt[] = [hx(STARK), hx(STARK_VERIFIER_CLASS), hx(1), hx(pub(keys.ownerPk)), hx(CairoBytes31.fromText('primary').toHexString())];
   const dep = await acct.deployContract({ classHash: SHHH_ACCOUNT_CLASS, constructorCalldata: ctor, salt: hx(pub(keys.ownerPk)), unique: false });
   await waitReceipt(provider, dep.transaction_hash);
   const wallet = dep.contract_address;
@@ -170,7 +170,7 @@ async function phaseA(): Promise<void> {
   // owner OE: propose_add_owner(proposer=0, STARK, [guardianPub], GUARDIAN, 1, 'guardian')
   const calls: Call[] = [{
     contractAddress: wallet, entrypoint: 'propose_add_owner',
-    calldata: [hx(0), hx(STARK), hx(1), hx(pub(keys.guardianPk)), hx(ROLE_GUARDIAN), hx(1), hx(shortString.encodeShortString('guardian'))],
+    calldata: [hx(0), hx(STARK), hx(1), hx(pub(keys.guardianPk)), hx(ROLE_GUARDIAN), hx(1), hx(CairoBytes31.fromText('guardian').toHexString())],
   }];
   const calldata = buildOe(wallet, calls, keys.ownerPk, 0);
   const { transaction_hash } = await acct.execute([{ contractAddress: wallet, entrypoint: 'execute_from_outside_v2', calldata }]);
@@ -211,7 +211,7 @@ async function phaseB(): Promise<void> {
     console.log('1/4 execute_add_owner (install guardian) — expect SUCCESS:');
     pass = (await submit(provider, acct, w, 'execute_add_owner', buildOe(w, [{
       contractAddress: w, entrypoint: 'execute_add_owner',
-      calldata: [st.opId, hx(STARK), hx(1), hx(pub(st.guardianPk)), hx(ROLE_GUARDIAN), hx(1), hx(shortString.encodeShortString('guardian'))],
+      calldata: [st.opId, hx(STARK), hx(1), hx(pub(st.guardianPk)), hx(ROLE_GUARDIAN), hx(1), hx(CairoBytes31.fromText('guardian').toHexString())],
     }], st.ownerPk, 0), 'SUCCEEDED')) && pass;
   } else console.log('1/4 execute_add_owner — SKIPPED (already on-chain: owner_count=2)');
 
@@ -220,7 +220,7 @@ async function phaseB(): Promise<void> {
     console.log('2/4 guardian initiate_recovery — expect SUCCESS:');
     pass = (await submit(provider, acct, w, 'guardian_initiate_recovery', buildOe(w, [{
       contractAddress: w, entrypoint: 'initiate_recovery',
-      calldata: [hx(GUARDIAN_ID), hx(STARK), hx(1), hx(pub(st.recoveryPk)), hx(ROLE_OWNER), hx(1), hx(shortString.encodeShortString('recovered'))],
+      calldata: [hx(GUARDIAN_ID), hx(STARK), hx(1), hx(pub(st.recoveryPk)), hx(ROLE_OWNER), hx(1), hx(CairoBytes31.fromText('recovered').toHexString())],
     }], st.guardianPk, GUARDIAN_ID), 'SUCCEEDED')) && pass;
   } else console.log('2/4 guardian initiate_recovery — SKIPPED (already on-chain: pending recovery active)');
 

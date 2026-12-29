@@ -136,9 +136,11 @@ fn bramble_envelope(
 
 fn session_call(account: ContractAddress, session_key: felt252) -> Call {
     let calldata: Array<felt252> = array![
-        session_key, 2_000_000, // valid_until
+        session_key,
+        2_000_000, // valid_until
         10, // max_calls
-        1, selector!("transfer"),
+        1,
+        selector!("transfer"),
     ];
     Call {
         to: account, selector: selector!("add_or_update_session_key"), calldata: calldata.span(),
@@ -201,8 +203,13 @@ fn test_approval_for_other_wallet_refused() {
 
 fn initiate_recovery_call(account: ContractAddress, guardian_id: u32) -> Call {
     let calldata: Array<felt252> = array![
-        guardian_id.into(), 'STARK', 1, 0xDEAD_BEEF, // new pubkey
-        ROLE_OWNER, 1, 'recovered',
+        guardian_id.into(),
+        'STARK',
+        1,
+        0xDEAD_BEEF, // new pubkey
+        ROLE_OWNER,
+        1,
+        'recovered',
     ];
     Call { to: account, selector: selector!("initiate_recovery"), calldata: calldata.span() }
 }

@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { Wallet, getBytes } from 'ethers';
-import { RpcProvider, Account, hash, shortString } from 'starknet';
+import { RpcProvider, Account, hash, CairoBytes31 } from 'starknet';
 import { computeSnip12Hash, type OutsideExecution } from './snip12-hash';
 
 const SUBMIT = process.argv.includes('--submit');
@@ -39,10 +39,10 @@ const ACCOUNTS_NETWORK = process.env.ACCOUNTS_NETWORK ?? 'alpha-mainnet';
 const DEPLOYER = process.env.SNCAST_ACCOUNT ?? 'deployer_oz';
 
 const KEYS_FILE = new URL('./.test04-keys.json', import.meta.url).pathname;
-const CHAIN_ID = shortString.encodeShortString('SN_MAIN'); // 0x534e5f4d41494e
-const ANY_CALLER = BigInt(shortString.encodeShortString('ANY_CALLER'));
-const V2_SNIP12 = BigInt(shortString.encodeShortString('V2_SNIP12'));
-const KIND_EIP712 = shortString.encodeShortString('EIP712_SECP256K1');
+const CHAIN_ID = CairoBytes31.fromText('SN_MAIN').toHexString(); // 0x534e5f4d41494e
+const ANY_CALLER = BigInt(CairoBytes31.fromText('ANY_CALLER').toHexString());
+const V2_SNIP12 = BigInt(CairoBytes31.fromText('V2_SNIP12').toHexString());
+const KIND_EIP712 = CairoBytes31.fromText('EIP712_SECP256K1').toHexString();
 
 type Felt = string;
 const hx = (x: bigint | number | string): string =>
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   console.log('pubkey [x,y]     :', PUBKEY.join(' '));
 
   const provider = new RpcProvider({ nodeUrl: RPC });
-  const ctor: Felt[] = [hx(KIND_EIP712), hx(EIP712_VERIFIER_CLASS), hx(4), ...PUBKEY, hx(shortString.encodeShortString('primary'))];
+  const ctor: Felt[] = [hx(KIND_EIP712), hx(EIP712_VERIFIER_CLASS), hx(4), ...PUBKEY, hx(CairoBytes31.fromText('primary').toHexString())];
 
   if (!SUBMIT) {
     console.log('\nDRY-RUN — constructor calldata:\n ', JSON.stringify(ctor));

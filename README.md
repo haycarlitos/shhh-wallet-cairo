@@ -16,7 +16,9 @@ Pluggable-signer Starknet smart account: one account class authenticates owners 
 | V8.4 | ⚠️ Deprecated (2026-10-14) | `0x075dfb39…fa58a` | V8.3 + stranded-bootstrap recovery (`bootstrap_from_sessions_signed`) + guardian-OE `initiate_recovery` + 2026-05-12 audit C-1 closeout. Single-owner envelope ignores the threshold: safe only at threshold 1. |
 | **V8.5** | ✅ **Mainnet (current)** | **`0x067828c8b82ac723b4adb141f9aa8975e296d8c11179d22bb8d7203b32abd96a`** | V8.4 + an owner signing alone needs `weight >= threshold` ([record](./docs/v8-5-audit-entry.md)). Storage, ABI and constructor identical to V8.4. **Use this for new deploys.** |
 
-Existing V8.0–V8.4 wallets **cannot self-upgrade** to V8.5 — V8 deliberately ships without an `upgrade` selector. Migrating from a deprecated class requires deploying a fresh V8.5 account at a new address (the class hash is bound into the deterministic salt) and migrating assets manually. A V8.4 wallet at threshold 1 (the default) is not affected by the V8.5 fix and can stay.
+V8.0 to V8.5 have no `upgrade` function. V8.4 and V8.5 wallets will be able to move to V8.6 and keep their address, with 48 hours of notice ([how](./docs/v8-6-audit-entry.md#moving-a-v84-or-v85-wallet)). V8.0 to V8.3 wallets need a new account at a new address. A V8.4 wallet at threshold 1 (the default) is not affected by the V8.5 fix.
+
+**V8.6 is declared on mainnet.** Every test so far has passed; the ones that wait 48 hours and 7 days are running. The code in this branch is V8.6 ([record](./docs/v8-6-audit-entry.md)).
 
 ## V8.5 mainnet classes (pin these in your SDK)
 
@@ -45,10 +47,10 @@ Active set: V8.5 `ShhhAccount` plus 11 verifier classes: the 10 V8.2 classes (un
 - **Multi-owner with weighted threshold.** Each owner has a kind, weight, role (`ROLE_OWNER` / `ROLE_GUARDIAN` / `ROLE_RECOVERY_ONLY`), and label. Lifecycle ops (`add_owner` / `remove_owner` / `rotate_owner_pubkey` / `set_threshold`) go through a timelocked propose → wait → execute / cancel flow.
 - **Threshold-signature envelopes.** N-of-M owners with mixed kinds across owners can sign a single OE; the account verifies each inner envelope, rejects duplicate `owner_id`, and requires `sum(weights) >= threshold`. From V8.5 the single-owner envelope also requires the signer's `weight >= threshold` (except an owner cancelling a recovery and a guardian starting one); V8.0–V8.4 don't check it there, so on those classes keep the threshold at 1.
 - **Guardian recovery.** 7-day timelocked initiate / cancel / finalize flow. Single-owner cancel during the window. Additive — `finalize_recovery` does not remove existing owners. Guardians can be any kind; cross-ecosystem guardians (laptop MetaMask, watch passkey, family member's Phantom) are supported by design.
-- **Sessions-wallet migration.** Existing `chipi-pay/sessions-smart-contract` users upgrade with one atomic OE multicall: `[upgrade(V8.3_class_hash), bootstrap_from_sessions(pubkey, stark_verifier_class, label)]`. Session keys + spending-policy substorage carry over verbatim (V8.3's components are ported from SNIP #163).
-- **Session keys + spending policies** from [SNIP #163](https://github.com/starknet-io/SNIPs/pull/163), with a V8-specific blocklist on 17 admin selectors so session keys cannot reach governance / recovery / migration mutators.
+- **Sessions-wallet migration.** Existing `chipi-pay/sessions-smart-contract` users upgrade with one atomic OE multicall: `[upgrade(V8.3_class_hash), bootstrap_from_sessions(pubkey, stark_verifier_class, label)]`. From V8.6 the sessions and limits of the old class end there; used nonces stay used.
+- **Session keys + spending policies** from [SNIP #163](https://github.com/starknet-io/SNIPs/pull/163), and a session can never call the wallet itself, so it can't reach governance, recovery or upgrades.
 - **SNIP-9 V2 compliance via SNIP-12 typed data.** Closes audit H-2 from the 2026-04-20 review.
-- **Verifier-class governance rotation.** `add_verifier_class` / `remove_verifier_class` go through a 48h timelock with unanimous-owner approval. A vulnerability in a single curve's verifier is fixed by declaring a patched class and proposing the rotation — existing accounts pick up the fix on their next signature without redeploying.
+- **Verifier-class governance rotation.** `add_verifier_class` / `remove_verifier_class` go through a 48h timelock and need the owners' threshold. A vulnerability in a single curve's verifier is fixed by declaring a patched class and proposing the rotation — existing accounts pick up the fix on their next signature without redeploying.
 - **Reentrancy-safe library_call dispatch.** Every `library_call → verify` and `library_call → validate_pubkey` is wrapped with the `inside_verifier` flag (symmetric closure in V8.3); the flag rejects any self-call mutator attempted from inside a verifier-class execution context (audit M-1 / M-2, 2026-05-07 + 2026-05-10 reviews).
 
 ## Audience-by-audience: what this unlocks
@@ -155,15 +157,16 @@ tests/
 ## Build & test
 
 ```bash
-scarb --version          # 2.14.0
-snforge --version        # 0.59.0
+scarb --version          # 2.22.0
+snforge --version        # 0.65.0
 
 scarb build              # compiles V7 + V8.3
 scarb fmt --check        # format gate
-snforge test             # 242 passed, 0 failed, 0 ignored
+snforge test             # the fork tests are ignored, they need a node:
+snforge test fork_v8_6 --include-ignored
 python3 scripts/py/gen_bls_fixture.py        # regenerate the BLS fixture (browser path waits on Garaga PR #519)
 
-bash scripts/mutation-test.sh                # 10/10 mutants killed, no documented gaps
+bash scripts/mutation-test.sh                # every mutant must be killed
 node scripts/ts/check-interface-ids.mjs      # Cairo ↔ TS ↔ starknet_keccak parity
 ```
 

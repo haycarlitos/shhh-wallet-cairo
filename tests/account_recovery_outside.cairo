@@ -132,8 +132,12 @@ fn build_guardian_initiate_recovery_oe(
     let new_weight_felt: felt252 = 1;
     let new_label: felt252 = 'recovered';
     let calldata: Array<felt252> = array![
-        proposer_felt, 'STARK', 1, // pubkey_bytes.len()
-        new_pubkey, new_role, new_weight_felt,
+        proposer_felt,
+        'STARK',
+        1, // pubkey_bytes.len()
+        new_pubkey,
+        new_role,
+        new_weight_felt,
         new_label,
     ];
 

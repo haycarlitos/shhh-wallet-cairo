@@ -27,8 +27,10 @@ pub fn jwt_pubkey() -> Array<felt252> {
 pub fn jwt_signature_envelope() -> Array<felt252> {
     array![
         // --- header_b64 (ByteArray) ---
-        0x1, 0x65794a68624763694f694a46557a49314e694973496d74705a434936496e52,
-        0x6c63335174613256354c5445696651, 0xf, // --- payload_decoded (ByteArray) ---
+        0x1,
+        0x65794a68624763694f694a46557a49314e694973496d74705a434936496e52,
+        0x6c63335174613256354c5445696651,
+        0xf, // --- payload_decoded (ByteArray) ---
         0x6,
         0x7b22697373223a2268747470733a2f2f6170706c6569642e6170706c652e63,
         0x6f6d222c22617564223a22696f2e63696672612e617070222c22657870223a,
@@ -38,9 +40,13 @@ pub fn jwt_signature_envelope() -> Array<felt252> {
         0x37657a5069505834686c364b6938222c22656d61696c223a22757365724070,
         0x72697661746572656c61792e6170706c6569642e636f6d227d,
         0x19, // --- nonce_offset, iss_offset ---
-        0x7e, 0x8, // --- r, s, y_parity ---
-        0xb4696ea8f26de9b177a054638917cbc6, 0xa98dd0fc87f6f8f6ef02c62b070a7b14,
-        0x87d08283e4ab3e709e0292e1eb4755b3, 0x3073b5866ae21a462b49a11012acb9f9, 0,
+        0x7e,
+        0x8, // --- r, s, y_parity ---
+        0xb4696ea8f26de9b177a054638917cbc6,
+        0xa98dd0fc87f6f8f6ef02c62b070a7b14,
+        0x87d08283e4ab3e709e0292e1eb4755b3,
+        0x3073b5866ae21a462b49a11012acb9f9,
+        0,
     ]
 }
 

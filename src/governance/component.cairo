@@ -17,7 +17,7 @@ pub mod GovernanceComponent {
     };
     use crate::governance::pending_ops::{
         ERR_OP_CANCELLED, ERR_OP_EXECUTED, ERR_OP_EXPIRED, ERR_OP_NOT_READY, ERR_OP_PAYLOAD,
-        ERR_OP_UNKNOWN, PendingOp,
+        ERR_OP_UNKNOWN, ERR_OP_VOIDED, PendingOp,
     };
 
     #[storage]
@@ -28,6 +28,11 @@ pub mod GovernanceComponent {
         /// uniqueness even when two identical proposals land in the
         /// same block.
         pub pending_count: u64,
+        /// V8.6: ops belong to the epoch they were proposed in. Removing
+        /// or rotating an owner, or finalizing a recovery, starts a new
+        /// one, so a key that lost its power leaves no op behind.
+        pub ops_epoch: u64,
+        pub op_epoch: Map<felt252, u64>,
     }
 
     #[event]
@@ -101,6 +106,7 @@ pub mod GovernanceComponent {
                 cancelled: false,
             };
             self.pending.write(op_id, op);
+            self.op_epoch.write(op_id, self.ops_epoch.read());
 
             self
                 .emit(
@@ -127,11 +133,17 @@ pub mod GovernanceComponent {
             assert(op.proposed_at != 0_u64, ERR_OP_UNKNOWN);
             assert(!op.executed, ERR_OP_EXECUTED);
             assert(!op.cancelled, ERR_OP_CANCELLED);
+            assert(self.op_epoch.read(op_id) == self.ops_epoch.read(), ERR_OP_VOIDED);
             let now = get_block_timestamp();
             assert(now >= op.valid_after, ERR_OP_NOT_READY);
             assert(now <= op.expires_at, ERR_OP_EXPIRED);
             assert(op.payload == expected_payload, ERR_OP_PAYLOAD);
             op
+        }
+
+        /// Voids every op that has not run yet.
+        fn void_pending_ops(ref self: ComponentState<TContractState>) {
+            self.ops_epoch.write(self.ops_epoch.read() + 1);
         }
 
         fn mark_executed(ref self: ComponentState<TContractState>, op_id: felt252) {
@@ -142,8 +154,8 @@ pub mod GovernanceComponent {
         }
 
         /// Cancellation. Caller (main contract) authenticates the canceller
-        /// as a valid owner BEFORE invoking — during the window, any
-        /// single owner's OE can cancel.
+        /// BEFORE invoking: it takes an outside execution that meets the
+        /// wallet's threshold.
         fn cancel(ref self: ComponentState<TContractState>, op_id: felt252) {
             let mut op = self.pending.read(op_id);
             assert(op.proposed_at != 0_u64, ERR_OP_UNKNOWN);
@@ -154,8 +166,15 @@ pub mod GovernanceComponent {
         }
 
         /// Read-only — useful for the account's ABI / indexer reconciliation.
+        /// A voided op reads as cancelled.
         fn get_op(self: @ComponentState<TContractState>, op_id: felt252) -> PendingOp {
-            self.pending.read(op_id)
+            let mut op = self.pending.read(op_id);
+            if op.proposed_at != 0
+                && !op.executed
+                && self.op_epoch.read(op_id) != self.ops_epoch.read() {
+                op.cancelled = true;
+            }
+            op
         }
 
         fn get_pending_count(self: @ComponentState<TContractState>) -> u64 {

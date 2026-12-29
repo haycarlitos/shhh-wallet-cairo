@@ -10,8 +10,10 @@ Hashes are deterministic functions of the compiled Sierra, so the
 values in the tables below were known and published before declare
 and verified byte-for-byte post-declare.
 
-Build environment: Scarb 2.14.0 / Cairo 2.14 / Sierra 1.7. Branch
-`v8-robust` at the most recent merge commit.
+Build environment of every class below: Scarb 2.14.0 / Cairo 2.14 / Sierra
+1.7, at commit `ab9a9e9` or earlier. Since V8.6 the repo builds with Scarb
+2.22.0 (Sierra 1.10.0, the only version mainnet accepts since 2026-12-10), so
+the current branch gives other hashes. To reproduce these, check out `ab9a9e9`.
 
 For declare-tx hashes, fees, and per-user cost estimates see
 [`mainnet-deployment.md`](./mainnet-deployment.md). Audit-trail
@@ -133,16 +135,12 @@ Total declare cost: ~353 STRK across the 17 classes (283 through V8.3 + 43.67 V8
 V8.0 / V8.1 / V8.2 / V8.3 / V8.4 `ShhhAccount` classes stay declared
 for legacy recognition but are deprecated for new deploys. V8.1
 verifier class hashes are incompatible with V8.2+ ShhhAccount because
-they lack `validate_pubkey`. Existing V8.x instances do not have a
-self-upgrade path — the only path from V8.0–V8.4 to V8.5 is to deploy
-a fresh V8.5 account at a new address and migrate funds manually. A
-V8.4 wallet that stays at threshold 1 is not affected by the V8.5
-finding and does not need to move.
-
-Phase 13 + 14 external audits target the V8.5 commit. If an external
-audit finding requires a redeploy, V8.6 = new class hash + opt-in
-new-address deploy (existing V8.x wallets keep working at their
-current class).
+they lack `validate_pubkey`. V8.0 to V8.5 have
+no upgrade function. V8.4 and V8.5 wallets can move to V8.6, once it is
+declared, and keep their address: see
+[`v8-6-audit-entry.md`](./v8-6-audit-entry.md). V8.0 to V8.3 wallets need a
+new account. A V8.4 wallet that stays at threshold 1 is not affected by the
+V8.5 finding.
 
 ## How to reproduce
 
@@ -161,7 +159,7 @@ done
 
 The output MUST match the table above byte-for-byte; if it doesn't,
 the local Scarb / Cairo / Sierra versions drifted from the pinned
-values in `Scarb.toml` (`scarb 2.14.0` / `snforge_std v0.59.0`).
+values of commit `ab9a9e9` (`scarb 2.14.0` / `snforge_std v0.59.0`).
 
 ## Re-declare (only if a future V8.x is published)
 

@@ -23,7 +23,7 @@
  *   - hash           = MESSAGE_HASH (the Phase-1 SNIP-12 vector)
  */
 
-import { TypedDataRevision, ec, num, shortString, typedData } from 'starknet';
+import { TypedDataRevision, ec, num, CairoBytes31, typedData } from 'starknet';
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,14 +75,14 @@ const structHash = typedData.getStructHash(td.types, 'Approval', td.message, rev
 const poseidon = (xs) => ec.starkCurve.poseidonHashMany(xs.map((x) => BigInt(x)));
 const domainByHand = poseidon([
   domainTypeHash,
-  shortString.encodeShortString('Shhh'),
+  CairoBytes31.fromText('Shhh').toHexString(),
   1n,
-  shortString.encodeShortString(CHAIN_ID),
+  CairoBytes31.fromText(CHAIN_ID).toHexString(),
   1n,
 ]);
 const structByHand = poseidon([approvalTypeHash, WALLET_ADDR, MESSAGE_HASH]);
 const finalByHand = poseidon([
-  shortString.encodeShortString('StarkNet Message'),
+  CairoBytes31.fromText('StarkNet Message').toHexString(),
   domainByHand,
   SIGNER_ADDR,
   structByHand,

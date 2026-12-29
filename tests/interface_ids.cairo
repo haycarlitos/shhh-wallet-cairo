@@ -75,7 +75,9 @@ fn deploy_v7_wallet() -> ContractAddress {
     let class = declare("ShhhWallet").unwrap().contract_class();
     let (addr, _) = class
         .deploy(@array![ // V7 2-param constructor: pubkey_low, pubkey_high
-        0xAAAA, 0xBBBB])
+            0xAAAA,
+            0xBBBB
+        ])
         .unwrap();
     addr
 }

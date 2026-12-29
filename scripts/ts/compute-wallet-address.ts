@@ -15,7 +15,7 @@
  * Exports both a programmatic API and a CLI for ops tooling.
  */
 
-import { hash, shortString, CallData } from 'starknet';
+import { hash, CairoBytes31, CallData } from 'starknet';
 
 export type ComputeAddressInput = {
   classHash: bigint;                     // ShhhAccount class hash
@@ -48,7 +48,7 @@ export function ownerCommitment(kindTag: bigint, pubkey: bigint[]): bigint {
  * where `primary_pubkey_hash = owner_commitment(primary_kind, pubkey)`.
  */
 export function computeAddressSalt(primaryKind: string, pubkey: bigint[]): bigint {
-  const kindTag = BigInt(shortString.encodeShortString(primaryKind));
+  const kindTag = BigInt(CairoBytes31.fromText(primaryKind).toHexString());
   const pubkeyHash = ownerCommitment(kindTag, pubkey);
   return poseidon([kindTag, pubkeyHash]);
 }
@@ -67,8 +67,8 @@ export function computeShhhAddress(input: ComputeAddressInput): bigint {
   } = input;
 
   const salt = computeAddressSalt(primaryKind, pubkey);
-  const kindTag = BigInt(shortString.encodeShortString(primaryKind));
-  const labelFelt = BigInt(shortString.encodeShortString(label));
+  const kindTag = BigInt(CairoBytes31.fromText(primaryKind).toHexString());
+  const labelFelt = BigInt(CairoBytes31.fromText(label).toHexString());
 
   // Constructor calldata: [primary_kind, primary_verifier, pubkey_len, pubkey..., label]
   const ctor: Array<bigint | string> = [

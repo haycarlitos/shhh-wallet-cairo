@@ -45,3 +45,6 @@ pub const TRANSFER_SELECTOR: felt252 = selector!("transfer");
 pub const APPROVE_SELECTOR: felt252 = selector!("approve");
 pub const INCREASE_ALLOWANCE_SELECTOR: felt252 = selector!("increase_allowance");
 pub const INCREASE_ALLOWANCE_CAMEL_SELECTOR: felt252 = selector!("increaseAllowance");
+/// V8.6: `transfer_from` counts when the account itself is the sender.
+pub const TRANSFER_FROM_SELECTOR: felt252 = selector!("transfer_from");
+pub const TRANSFER_FROM_CAMEL_SELECTOR: felt252 = selector!("transferFrom");
