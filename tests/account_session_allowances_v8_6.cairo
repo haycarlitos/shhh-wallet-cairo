@@ -201,6 +201,17 @@ fn test_v8_6_every_grant_of_a_batch_is_cleared() {
     assert!(token_at(other).allowance(account, addr(SPENDER)) == 0);
 }
 
+/// 2^128 has nothing in its low half.
+#[test]
+fn test_v8_7_allowance_only_in_the_high_half_is_cleared() {
+    let (account, token, _) = setup(false);
+    let huge = Call {
+        to: token, selector: selector!("approve"), calldata: array![SPENDER, 0, 1].span(),
+    };
+    run(account, array![huge], 'huge');
+    assert!(token_at(token).allowance(account, addr(SPENDER)) == 0);
+}
+
 /// The owner's own approvals to other spenders are not touched.
 #[test]
 fn test_v8_6_owner_allowance_to_another_spender_stays() {
@@ -282,6 +293,10 @@ mod Permissive {
     fn set_approval_for_all(ref self: ContractState, operator: ContractAddress, approved: bool) {}
     #[external(v0)]
     fn setApprovalForAll(ref self: ContractState, operator: ContractAddress, approved: bool) {}
+    #[external(v0)]
+    fn set_operator(ref self: ContractState, spender: ContractAddress, approved: bool) {}
+    #[external(v0)]
+    fn setOperator(ref self: ContractState, spender: ContractAddress, approved: bool) {}
 }
 fn permissive() -> ContractAddress {
     let (a, _) = declare("Permissive").unwrap().contract_class().deploy(@array![]).unwrap();
@@ -310,6 +325,18 @@ fn test_v8_7_operator_approval_is_refused() {
 #[should_panic(expected: 'Spending: operator refused')]
 fn test_v8_7_operator_approval_camel_is_refused() {
     operator(selector!("setApprovalForAll"));
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_erc6909_operator_is_refused() {
+    operator(selector!("set_operator"));
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_erc6909_operator_camel_is_refused() {
+    operator(selector!("setOperator"));
 }
 
 /// The new rules are for sessions. The owner still approves an NFT.

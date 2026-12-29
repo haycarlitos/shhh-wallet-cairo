@@ -2,7 +2,7 @@
 //! executes locally: nothing is sent, and the new class never leaves the
 //! machine. Skipped by default because it needs the network:
 //!
-//!   snforge test fork_v8_6 --include-ignored
+//!   snforge test fork_ --include-ignored
 
 use core::poseidon::poseidon_hash_span;
 use shhh_wallet::account::ShhhAccount::ISRC6_ID;

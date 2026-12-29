@@ -2,6 +2,17 @@
 
 What changed in each version of the account. Dates are when the class was declared on mainnet. Hashes and transactions: [`docs/class-hashes.md`](./docs/class-hashes.md).
 
+## V8.7, not declared yet
+
+[Full record](./docs/v8-7-audit-entry.md).
+
+**Fixed**
+- An allowance is read again after it is set to 0. If anything is left, the transaction reverts.
+- A session can't approve NFTs or name an operator (`set_approval_for_all`, `set_operator`). An owner can.
+
+**Changed**
+- `InPlaceMover` takes V8.4 and V8.5 wallets to V8.7. V8.6 wallets use their own upgrade.
+
 ## V8.6, 2026-12-29, in testing
 
 [Full record](./docs/v8-6-audit-entry.md).

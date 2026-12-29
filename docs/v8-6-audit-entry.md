@@ -96,7 +96,7 @@ Until a wallet moves: allow only `transfer` in sessions, set a limit on every to
 
 ### Testing it on mainnet
 
-`scripts/ts/mainnet-declare-v8-6.ts` declares both classes and `scripts/ts/mainnet-suite-v8-6.ts` runs 121 checks in three stages: `now`, `48h` and `9d`. It uses nine new wallets: V8.6 with a STARK, Ed25519, EIP-191 and passkey owner, one for recovery, a multisig of three owners of different kinds with two signatures, one of each older class to move, and a V8.4 multisig that moves. What must be refused is simulated, so it costs nothing.
+At commit `afc97c8`, `scripts/ts/mainnet-declare-v8-6.ts` declares both classes and `scripts/ts/mainnet-suite-v8-6.ts` runs 121 checks in three stages: `now`, `48h` and `9d`. It uses nine new wallets: V8.6 with a STARK, Ed25519, EIP-191 and passkey owner, one for recovery, a multisig of three owners of different kinds with two signatures, one of each older class to move, and a V8.4 multisig that moves. What must be refused is simulated, so it costs nothing.
 
 | What | Date | Result |
 |---|---|---|
@@ -124,9 +124,9 @@ All three stages pass on a local devnet forked from mainnet with the clock moved
 - `max_calls` counts outside executions, not the calls inside.
 - A session without any limit is unrestricted, as SNIP-41 says.
 - A limit only sees transfers and allowances. If the whitelist includes a function that moves funds in another way (a burn, a bridge, an allowance the owner had already given), the limit doesn't count it.
-- NFT approvals and operators granted by a session stay. So do allowances that a stolen owner key granted: the contract can't list them.
+- NFT approvals and operators granted by a session stay. [V8.7](./v8-7-audit-entry.md) refuses them. Allowances that a stolen owner key granted stay too: the contract can't list them.
 - Clearing a session's allowance also clears one the owner had given to the same spender on that token.
-- After setting an allowance to 0 the account doesn't read it again. A token that answered `false` instead of failing, and kept the allowance, would leave it open. The seven mainnet tokens we tested clear it. The next class should read it back. Reported by CodeRabbit.
+- After setting an allowance to 0 the account doesn't read it again. A token that answered `false` instead of failing, and kept the allowance, would leave it open. The seven mainnet tokens we tested clear it. Reported by CodeRabbit. [V8.7](./v8-7-audit-entry.md) reads it back.
 - Nonces from legacy versions before v29 that used another storage name don't carry over.
 - A hostile guardian can keep starting recoveries. It can delay an honest guardian by up to 21 days each time, and any owner can cancel.
 - `WebAuthnP256Verifier` doesn't check the site (`rpIdHash`) or that the user was verified. Browsers check the site; the contract doesn't. It needs a new verifier class.

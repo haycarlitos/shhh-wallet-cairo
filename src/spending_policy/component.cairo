@@ -12,7 +12,8 @@ pub mod SpendingPolicyComponent {
     use starknet::{ContractAddress, get_block_timestamp, get_contract_address};
     use crate::spending_policy::interface::{
         APPROVE_SELECTOR, INCREASE_ALLOWANCE_CAMEL_SELECTOR, INCREASE_ALLOWANCE_SELECTOR,
-        SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR, SET_APPROVAL_FOR_ALL_SELECTOR, SpendingPolicy,
+        SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR, SET_APPROVAL_FOR_ALL_SELECTOR,
+        SET_OPERATOR_CAMEL_SELECTOR, SET_OPERATOR_SELECTOR, SpendingPolicy,
         TRANSFER_FROM_CAMEL_SELECTOR, TRANSFER_FROM_SELECTOR, TRANSFER_SELECTOR,
     };
 
@@ -190,6 +191,15 @@ pub mod SpendingPolicyComponent {
                 || selector == INCREASE_ALLOWANCE_CAMEL_SELECTOR
         }
 
+        /// True for the calls that let someone move everything this account
+        /// holds in an ERC-721, ERC-1155 or ERC-6909 contract.
+        fn names_operator(selector: felt252) -> bool {
+            selector == SET_APPROVAL_FOR_ALL_SELECTOR
+                || selector == SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR
+                || selector == SET_OPERATOR_SELECTOR
+                || selector == SET_OPERATOR_CAMEL_SELECTOR
+        }
+
         /// Position of the u256 amount in the calldata of a call that
         /// spends this account's tokens, or None for any other call.
         fn amount_position(call: @Call) -> Option<u32> {
@@ -277,13 +287,9 @@ pub mod SpendingPolicyComponent {
                 }
                 let call = calls.at(i);
 
-                // V8.7: an operator of a whole NFT collection stays after the
-                // session, and no later call here could find it.
-                assert(
-                    *call.selector != SET_APPROVAL_FOR_ALL_SELECTOR
-                        && *call.selector != SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR,
-                    'Spending: operator refused',
-                );
+                // V8.7: an operator stays after the session, and no later call
+                // here could find it.
+                assert(!Self::names_operator(*call.selector), 'Spending: operator refused');
 
                 if let Option::Some(at) = Self::amount_position(call) {
                     let token: ContractAddress = *call.to;

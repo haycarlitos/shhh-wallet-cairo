@@ -51,7 +51,7 @@ SNIP-108 ([draft](./snip-draft-pluggable-signer.md), [how it gets published](./s
 | `src/governance/` | Propose, wait, execute, cancel |
 | `src/recovery/` | Guardians and recovery |
 | `src/session_key/`, `src/spending_policy/` | Sessions and limits |
-| `src/migration.cairo` | `InPlaceMover`: V8.4 and V8.5 wallets to V8.6 |
+| `src/migration.cairo` | `InPlaceMover`: V8.4 and V8.5 wallets to V8.7 |
 | `src/outside_execution.cairo` | SNIP-9 encoding and the SNIP-12 hash |
 | `src/wallet.cairo`, `src/ed25519/` | V7, kept for reference |
 | `src/test_helpers/` | Hostile verifiers and test tokens |

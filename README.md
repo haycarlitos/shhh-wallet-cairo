@@ -73,8 +73,8 @@ Scarb 2.22.0 and Starknet Foundry 0.65.0.
 
 ```bash
 scarb build
-snforge test                                   # 378 pass; 15 need a node:
-snforge test fork_v8_6 --include-ignored
+snforge test                                   # 387 pass; 17 need a node:
+snforge test fork_ --include-ignored
 bash scripts/mutation-test.sh                  # removes each guard: a test must fail
 ```
 

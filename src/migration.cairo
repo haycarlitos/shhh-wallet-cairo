@@ -21,7 +21,7 @@ pub trait IUpgradeTarget<TContractState> {
 
 /// The only class `InPlaceMover` moves a wallet to: `ShhhAccount` V8.7.
 /// `test_mover_points_at_this_account` fails when it is out of date.
-pub const SHHH_ACCOUNT: felt252 = 0x76b32ba79fed165a317f2b711b75d73318c144560fcaee41131b44e9f5a283c;
+pub const SHHH_ACCOUNT: felt252 = 0x79d20029c70e7d44e7a382528c4e8cf006b529631a0fa40140425860f7a8154;
 
 /// The only two classes `InPlaceMover` moves.
 pub fn is_movable_class(class_hash: ClassHash) -> bool {
