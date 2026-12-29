@@ -13,11 +13,12 @@ table below chronologically (oldest first).
 | 2026-05-12 | Carlos Castillo — V8.4 pre-merge audit, AI-assisted (Claude Opus 4.7), adversarial independent pass after author self-review | [`2026-05-12-claude-opus-v8-4-review.md`](./2026-05-12-claude-opus-v8-4-review.md) | 1 Critical + 1 Low closed in subsequent commits on `feat/v8-4-bootstrap-safety-and-guardian-oe` (PR #10); 3 Informational acknowledged | 1 Critical + 1 Low + 3 Info |
 | 2026-05-14 | Carlos Castillo — V8.4 pre-declare re-review, AI-assisted (Claude Opus 4.7), adversarial independent pass against the audit-response delta after the 2026-05-12 Critical fix | [`2026-05-14-claude-opus-v8-4-pre-declare-audit.md`](./2026-05-14-claude-opus-v8-4-pre-declare-audit.md) | **Verdict: READY TO DECLARE.** INFO-2 docstring mitigation applied; INFO-1 deferred (auditor judged non-exploitable, can land in V8.5 if desired) | 2 Info |
 | 2026-10-12 | Carlos Castillo — finding during the Starknet-browser-wallet (Bramble) threshold integration, AI-assisted (Claude) | [`docs/v8-5-audit-entry.md`](../docs/v8-5-audit-entry.md) | Closed in V8.5 (mainnet declare 2026-10-14). No affected wallets: no mainnet SHHH wallet ever had a threshold above 1 | 1 Critical |
+| 2026-12-28 | An outside researcher (anonymous), on session allowances. Then self-reviews of the whole account, AI-assisted (Claude) | [`docs/v8-6-audit-entry.md`](../docs/v8-6-audit-entry.md) | 13 findings: 3 High, 5 Medium, 5 Low. Closed in V8.6 |
 
 ## Status of findings
 
 All 12 findings from Omar's audit + all 3 findings from Henri's scan
-are closed on branch `v8-robust` with named regression tests. See the
+are closed with named regression tests. See the
 response letters for the per-finding resolution table.
 
 Four subsequent internal self-reviews — 2026-05-07 (pre-Phase-13),
@@ -77,20 +78,8 @@ attribution wording.
 
 ## What's next
 
-- **V8.4 declare** — after PR #10 merges (currently open on
-  `feat/v8-4-bootstrap-safety-and-guardian-oe`), declare the V8.4
-  `ShhhAccount` class on mainnet. Verifier hashes unchanged from V8.2 →
-  account-class redeclare only (~46 STRK). Existing V8.3 mainnet
-  instances keep working at their frozen class; new deploys + sessions
-  migrations use V8.4 (the V8.4 changes are the migration safety fix +
-  guardian-OE recovery entry).
-- Phase 13 — independent human audit. Candidates: Omar (round 2),
-  Zellic, Nethermind, or OpenZeppelin Security Services. Budget + scope
-  TBD. Recommended scope: V8.3 ShhhAccount + V8.2 verifier classes +
-  V8.4 delta (the migration safety + guardian-OE work). Starting punch
-  list: the 2026-05-12 V8.4 pre-merge review.
-- Phase 14 — second independent audit pass for recovery-math + session
-  coexistence edge cases.
-- Future reports will land here under the same filename pattern
-  (`YYYY-MM-DD-<auditor>-<medium>.md|pdf`) next to a response letter
-  in `../docs/`.
+An outside audit of V8.6, once its mainnet tests end. No outside firm has
+audited V8 yet. Start with [`docs/v8-6-audit-entry.md`](../docs/v8-6-audit-entry.md).
+
+New reports land here as `YYYY-MM-DD-<auditor>-<medium>.md|pdf`, next to a
+response letter in `../docs/`.
