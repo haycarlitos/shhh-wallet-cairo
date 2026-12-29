@@ -126,6 +126,7 @@ All three stages pass on a local devnet forked from mainnet with the clock moved
 - A limit only sees transfers and allowances. If the whitelist includes a function that moves funds in another way (a burn, a bridge, an allowance the owner had already given), the limit doesn't count it.
 - NFT approvals and operators granted by a session stay. So do allowances that a stolen owner key granted: the contract can't list them.
 - Clearing a session's allowance also clears one the owner had given to the same spender on that token.
+- After setting an allowance to 0 the account doesn't read it again. A token that answered `false` instead of failing, and kept the allowance, would leave it open. The seven mainnet tokens we tested clear it. The next class should read it back. Reported by CodeRabbit.
 - Nonces from legacy versions before v29 that used another storage name don't carry over.
 - A hostile guardian can keep starting recoveries. It can delay an honest guardian by up to 21 days each time, and any owner can cancel.
 - `WebAuthnP256Verifier` doesn't check the site (`rpIdHash`) or that the user was verified. Browsers check the site; the contract doesn't. It needs a new verifier class.

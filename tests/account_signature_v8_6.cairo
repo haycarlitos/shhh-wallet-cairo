@@ -99,20 +99,44 @@ fn test_v8_6_removed_owner_cannot_sign_for_the_wallet() {
     acc(a).is_valid_signature(HASH, envelope(HASH, 1, kp(2222)));
 }
 
+/// Accepts any key, and reverts when it has to check a signature.
+#[starknet::contract]
+mod RevertingVerifier {
+    #[storage]
+    struct Storage {}
+    #[abi(embed_v0)]
+    impl S of shhh_wallet::signer::interface::ISigner<ContractState> {
+        fn verify(
+            self: @ContractState,
+            message_hash: felt252,
+            pubkey: Span<felt252>,
+            signature: Span<felt252>,
+        ) -> bool {
+            core::panic_with_felt252('EVIL: verify panicked')
+        }
+        fn kind(self: @ContractState) -> felt252 {
+            'EVIL'
+        }
+        fn validate_pubkey(self: @ContractState, pubkey: Span<felt252>) -> bool {
+            true
+        }
+    }
+}
+
 /// A verifier that reverts must not become a yes.
 #[test]
-#[should_panic]
+#[should_panic(expected: 'EVIL: verify panicked')]
 fn test_v8_6_verifier_that_reverts_is_not_a_valid_signature() {
     let a = deploy(kp(1111));
     let s = as_self(a);
-    let v = super::v8_6_common::class_of("EvilPanicVerifier");
+    let v = super::v8_6_common::class_of("RevertingVerifier");
     let o1 = s.propose_add_verifier_class(0, 'EVIL', v);
     start_cheat_block_timestamp_global(T0 + 2 * DAY);
     s.execute_add_verifier_class(o1, 'EVIL', v);
     let o2 = s.propose_add_owner(0, 'EVIL', array![1], 'OWNER', 1, 'e');
     start_cheat_block_timestamp_global(T0 + 4 * DAY);
     s.execute_add_owner(o2, 'EVIL', array![1], 'OWNER', 1, 'e');
-    acc(a).is_valid_signature(HASH, array![2, 1, 'EVIL', 'VALID', 'VALID']);
+    acc(a).is_valid_signature(HASH, array!['V2_SNIP12', 1, 'EVIL', 'VALID', 'VALID']);
 }
 
 /// Anyone can compute `(key, key)`, and for hash 0 plain ECDSA accepts it.
