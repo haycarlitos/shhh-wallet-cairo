@@ -8,7 +8,7 @@
 use starknet::ClassHash;
 
 /// Kind a V8.4 or V8.5 wallet registers `InPlaceMover` under.
-pub const KIND_MOVE: felt252 = 'MOVE_V8_6';
+pub const KIND_MOVE: felt252 = 'MOVE_V8_7';
 /// What a class answers when it takes over a wallet.
 pub const UPGRADE_ACCEPTED: felt252 = 'UPGRADE_ACCEPTED';
 
@@ -19,10 +19,9 @@ pub trait IUpgradeTarget<TContractState> {
     fn accept_upgrade(ref self: TContractState, data: Array<felt252>) -> felt252;
 }
 
-/// The only class `InPlaceMover` moves a wallet to: `ShhhAccount` V8.6.
-/// `test_v8_6_mover_points_at_this_account` fails when it is out of date.
-pub const SHHH_ACCOUNT_V8_6: felt252 =
-    0x48bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606;
+/// The only class `InPlaceMover` moves a wallet to: `ShhhAccount` V8.7.
+/// `test_mover_points_at_this_account` fails when it is out of date.
+pub const SHHH_ACCOUNT: felt252 = 0x76b32ba79fed165a317f2b711b75d73318c144560fcaee41131b44e9f5a283c;
 
 /// The only two classes `InPlaceMover` moves.
 pub fn is_movable_class(class_hash: ClassHash) -> bool {
@@ -58,7 +57,7 @@ pub mod InPlaceMover {
     use starknet::{ClassHash, SyscallResultTrait, get_contract_address, syscalls};
     use crate::signer::interface::ISigner;
     use super::{
-        IUpgradeTargetDispatcher, IUpgradeTargetDispatcherTrait, KIND_MOVE, SHHH_ACCOUNT_V8_6,
+        IUpgradeTargetDispatcher, IUpgradeTargetDispatcherTrait, KIND_MOVE, SHHH_ACCOUNT,
         UPGRADE_ACCEPTED, is_movable_class,
     };
 
@@ -95,7 +94,7 @@ pub mod InPlaceMover {
         fn validate_pubkey(self: @ContractState, pubkey: Span<felt252>) -> bool {
             let wallet = get_contract_address();
             if pubkey.len() != 1
-                || *pubkey.at(0) != SHHH_ACCOUNT_V8_6
+                || *pubkey.at(0) != SHHH_ACCOUNT
                 || !is_movable_class(syscalls::get_class_hash_at_syscall(wallet).unwrap_syscall()) {
                 return false;
             }

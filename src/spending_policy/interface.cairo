@@ -48,3 +48,6 @@ pub const INCREASE_ALLOWANCE_CAMEL_SELECTOR: felt252 = selector!("increaseAllowa
 /// V8.6: `transfer_from` counts when the account itself is the sender.
 pub const TRANSFER_FROM_SELECTOR: felt252 = selector!("transfer_from");
 pub const TRANSFER_FROM_CAMEL_SELECTOR: felt252 = selector!("transferFrom");
+/// V8.7: a session can't name an operator for an NFT collection.
+pub const SET_APPROVAL_FOR_ALL_SELECTOR: felt252 = selector!("set_approval_for_all");
+pub const SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR: felt252 = selector!("setApprovalForAll");

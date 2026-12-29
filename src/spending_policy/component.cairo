@@ -12,7 +12,8 @@ pub mod SpendingPolicyComponent {
     use starknet::{ContractAddress, get_block_timestamp, get_contract_address};
     use crate::spending_policy::interface::{
         APPROVE_SELECTOR, INCREASE_ALLOWANCE_CAMEL_SELECTOR, INCREASE_ALLOWANCE_SELECTOR,
-        SpendingPolicy, TRANSFER_FROM_CAMEL_SELECTOR, TRANSFER_FROM_SELECTOR, TRANSFER_SELECTOR,
+        SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR, SET_APPROVAL_FOR_ALL_SELECTOR, SpendingPolicy,
+        TRANSFER_FROM_CAMEL_SELECTOR, TRANSFER_FROM_SELECTOR, TRANSFER_SELECTOR,
     };
 
     // ----------------------------------------------------------------
@@ -206,8 +207,8 @@ pub mod SpendingPolicyComponent {
             Option::None
         }
 
-        /// V8.6: no ERC-20 allowance a session grants outlives the transaction
-        /// that grants it. Call it after the session's calls have run.
+        /// No allowance a session grants outlives the transaction that grants
+        /// it (SNIP-41 Part H). Call it after the session's calls have run.
         ///
         /// The window limit counts what a session grants, not what stays
         /// outstanding. Left standing, allowances add up window after
@@ -217,45 +218,40 @@ pub mod SpendingPolicyComponent {
         ///
         /// Applies with and without a policy: an allowance given on an
         /// unrestricted token would also reach funds that arrive after
-        /// the session ended. A contract with no readable `allowance` is
-        /// not an ERC-20 (`approve` on an NFT takes a token id) and is
-        /// left alone, unless the owner set a policy on it.
-        fn clear_session_allowances(
-            ref self: ComponentState<TContractState>, session_key: felt252, calls: Span<Call>,
-        ) {
-            let account: felt252 = get_contract_address().into();
+        /// the session ended.
+        ///
+        /// V8.7: the allowance is read again after the reset, because a
+        /// token may answer `false` instead of failing. A contract without a
+        /// readable `allowance` makes the transaction revert: `approve` on an
+        /// NFT gives away a token id, and an owner has to do that.
+        fn clear_session_allowances(self: @ComponentState<TContractState>, calls: Span<Call>) {
             for call in calls {
-                let calldata = *call.calldata;
-                if !Self::is_allowance_selector(*call.selector) || calldata.len() == 0 {
+                if !Self::is_allowance_selector(*call.selector) {
                     continue;
                 }
+                let calldata = *call.calldata;
+                assert(calldata.len() > 0, 'Spending: no spender');
                 let token = *call.to;
                 let spender = *calldata.at(0);
-                match call_contract_syscall(
-                    token, selector!("allowance"), array![account, spender].span(),
-                ) {
-                    Result::Ok(left) => {
-                        assert(
-                            left.len() >= 2
-                                || self
-                                    .session_policies
-                                    .read((session_key, token))
-                                    .max_per_window == 0,
-                            'Spending: allowance unreadable',
-                        );
-                        if left.len() >= 2 && (*left.at(0) != 0 || *left.at(1) != 0) {
-                            call_contract_syscall(
-                                token, APPROVE_SELECTOR, array![spender, 0, 0].span(),
-                            )
-                                .expect('Spending: allowance not cleared');
-                        }
-                    },
-                    Result::Err(_) => {
-                        let policy = self.session_policies.read((session_key, token));
-                        assert(policy.max_per_window == 0, 'Spending: allowance unreadable');
-                    },
+                if Self::is_allowance_zero(token, spender) {
+                    continue;
                 }
+                call_contract_syscall(token, APPROVE_SELECTOR, array![spender, 0, 0].span())
+                    .expect('Spending: allowance not cleared');
+                assert(Self::is_allowance_zero(token, spender), 'Spending: allowance not cleared');
             }
+        }
+
+        /// Reverts when the answer isn't one u256.
+        fn is_allowance_zero(token: ContractAddress, spender: felt252) -> bool {
+            let left = call_contract_syscall(
+                token,
+                selector!("allowance"),
+                array![get_contract_address().into(), spender].span(),
+            )
+                .expect('Spending: allowance unreadable');
+            assert(left.len() == 2, 'Spending: allowance unreadable');
+            *left.at(0) == 0 && *left.at(1) == 0
         }
 
         /// Check and update spending for a batch of calls.
@@ -280,6 +276,14 @@ pub mod SpendingPolicyComponent {
                     break;
                 }
                 let call = calls.at(i);
+
+                // V8.7: an operator of a whole NFT collection stays after the
+                // session, and no later call here could find it.
+                assert(
+                    *call.selector != SET_APPROVAL_FOR_ALL_SELECTOR
+                        && *call.selector != SET_APPROVAL_FOR_ALL_CAMEL_SELECTOR,
+                    'Spending: operator refused',
+                );
 
                 if let Option::Some(at) = Self::amount_position(call) {
                     let token: ContractAddress = *call.to;

@@ -155,3 +155,48 @@ pub mod ApproveOnlyNft {
         }
     }
 }
+
+/// Answers `false` to `approve(spender, 0)` and keeps the allowance, or
+/// answers `allowance` with one felt when `short_answer` is set.
+#[starknet::contract]
+pub mod StubbornErc20 {
+    use starknet::ContractAddress;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+
+    #[storage]
+    struct Storage {
+        left: felt252,
+        short_answer: bool,
+    }
+
+    #[constructor]
+    fn constructor(ref self: ContractState, short_answer: bool) {
+        self.short_answer.write(short_answer);
+    }
+
+    #[external(v0)]
+    fn approve(
+        ref self: ContractState,
+        spender: ContractAddress,
+        amount_low: felt252,
+        amount_high: felt252,
+    ) -> bool {
+        if amount_low == 0 {
+            return false;
+        }
+        self.left.write(amount_low);
+        true
+    }
+
+    #[external(v0)]
+    #[raw_output]
+    fn allowance(
+        self: @ContractState, owner: ContractAddress, spender: ContractAddress,
+    ) -> Span<felt252> {
+        if self.short_answer.read() {
+            array![0].span()
+        } else {
+            array![self.left.read(), 0].span()
+        }
+    }
+}
