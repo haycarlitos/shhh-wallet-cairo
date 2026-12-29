@@ -29,16 +29,24 @@ pub fn webauthn_signature_envelope() -> Array<felt252> {
     // challenge_offset_u32 + r_low + r_high + s_low + s_high + y_parity
     array![
         // --- authenticator_data ---
-        0x1, 0x1cea235b99d707117b9c3d7f4475d38006155e5ec160f4dc8d0e772e6f1bd5, 0x9e050000002a, 0x6,
+        0x1,
+        0x1cea235b99d707117b9c3d7f4475d38006155e5ec160f4dc8d0e772e6f1bd5,
+        0x9e050000002a,
+        0x6,
         // --- client_data_json ---
-        0x4, 0x7b2274797065223a22776562617574686e2e676574222c226368616c6c656e,
+        0x4,
+        0x7b2274797065223a22776562617574686e2e676574222c226368616c6c656e,
         0x6765223a2242627a574e4d354778794e4c313653776c5a7738587437746631,
         0x61647a37657a5069505834686c364b6938222c226f726967696e223a226874,
-        0x7470733a2f2f63696672612e6d78222c2263726f73734f726967696e223a66, 0x616c73657d,
+        0x7470733a2f2f63696672612e6d78222c2263726f73734f726967696e223a66,
+        0x616c73657d,
         0x5, // --- challenge_offset ---
         0x24, // --- r, s, y_parity ---
-        0xf7e3bb5ef7fd6c62eeb7be26cc330702, 0x1398d1205a720fb8d3bb0bec9c8bda3d,
-        0xd3ec1466b43314315db06ec5a97baaaa, 0x663a1f99b5dccbb79a619d24956b4b61, 0,
+        0xf7e3bb5ef7fd6c62eeb7be26cc330702,
+        0x1398d1205a720fb8d3bb0bec9c8bda3d,
+        0xd3ec1466b43314315db06ec5a97baaaa,
+        0x663a1f99b5dccbb79a619d24956b4b61,
+        0,
     ]
 }
 

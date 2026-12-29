@@ -13,7 +13,7 @@
  * hash sensitivity to every field.
  */
 
-import { hash, shortString, CallData, type Call, type RawArgs } from 'starknet';
+import { hash, CairoBytes31, CallData, type Call, type RawArgs } from 'starknet';
 
 // ================================================================
 // Constants — MUST match src/outside_execution.cairo exactly.
@@ -28,15 +28,15 @@ export const CALL_TYPE_HASH_REV1 =
 export const STARKNET_DOMAIN_TYPE_HASH_REV1 =
   0x1ff2f602e42168014d405a94f75e8a93d640751d71d16311266e140d8b0a210n;
 
-export const STARKNET_MESSAGE_PREFIX = shortString.encodeShortString('StarkNet Message');
+export const STARKNET_MESSAGE_PREFIX = CairoBytes31.fromText('StarkNet Message').toHexString();
 
-export const OE_DOMAIN_NAME     = shortString.encodeShortString('Account.execute_from_outside');
+export const OE_DOMAIN_NAME     = CairoBytes31.fromText('Account.execute_from_outside').toHexString();
 export const OE_DOMAIN_VERSION  = 2n;
 export const OE_DOMAIN_REVISION = 1n;
 
-export const SIG_VERSION_V1_HEX_ASCII = shortString.encodeShortString('V1_HEX_ASCII');
-export const SIG_VERSION_V2_SNIP12    = shortString.encodeShortString('V2_SNIP12');
-export const SIG_VERSION_V2_THRESHOLD = shortString.encodeShortString('V2_THRESHOLD');
+export const SIG_VERSION_V1_HEX_ASCII = CairoBytes31.fromText('V1_HEX_ASCII').toHexString();
+export const SIG_VERSION_V2_SNIP12    = CairoBytes31.fromText('V2_SNIP12').toHexString();
+export const SIG_VERSION_V2_THRESHOLD = CairoBytes31.fromText('V2_THRESHOLD').toHexString();
 
 // SRC-5 interface IDs. Use these with `supports_interface(...)` to probe
 // an account's capability surface without having to read storage.
@@ -172,8 +172,8 @@ export function snip12HashToHexAsciiBytes(h: bigint): Uint8Array {
 // ================================================================
 
 if (import.meta.url.endsWith(process.argv[1] ?? '')) {
-  const ANY_CALLER = BigInt(shortString.encodeShortString('ANY_CALLER'));
-  const DEV_CHAIN: bigint = BigInt(shortString.encodeShortString('SN_MAIN'));
+  const ANY_CALLER = BigInt(CairoBytes31.fromText('ANY_CALLER').toHexString());
+  const DEV_CHAIN: bigint = BigInt(CairoBytes31.fromText('SN_MAIN').toHexString());
   const DEV_ADDR = 0x1234n;
 
   const oeMinimal: OutsideExecution = {

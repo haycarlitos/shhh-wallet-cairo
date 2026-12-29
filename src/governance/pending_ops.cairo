@@ -22,6 +22,7 @@ pub const OP_ROTATE_OWNER: felt252 = 'ROTATE_OWNER';
 pub const OP_SET_THRESHOLD: felt252 = 'SET_THRESHOLD';
 pub const OP_ADD_VERIFIER_CLASS: felt252 = 'ADD_VERIFIER';
 pub const OP_REMOVE_VERIFIER_CLASS: felt252 = 'REMOVE_VERIFIER';
+pub const OP_UPGRADE: felt252 = 'UPGRADE';
 pub const OP_ADD_GUARDIAN: felt252 = 'ADD_GUARDIAN';
 pub const OP_REMOVE_GUARDIAN: felt252 = 'REMOVE_GUARDIAN';
 // Audit L-1 (2026-05-07 self-review): the recovery flow uses its own
@@ -35,8 +36,7 @@ pub const OP_REMOVE_GUARDIAN: felt252 = 'REMOVE_GUARDIAN';
 // events for indexer reconstruction (per the events-for-indexer rule).
 
 // ------------------------------------------------------------------
-// Default timelock windows (seconds). Can be overridden per account at
-// deploy time.
+// Timelock windows (seconds). The same for every account.
 // ------------------------------------------------------------------
 
 pub const TIMELOCK_ADD_OWNER: u64 = 172_800; // 48h
@@ -45,6 +45,7 @@ pub const TIMELOCK_ROTATE_OWNER: u64 = 86_400; // 24h
 pub const TIMELOCK_SET_THRESHOLD: u64 = 172_800; // 48h
 pub const TIMELOCK_ADD_VERIFIER: u64 = 172_800; // 48h
 pub const TIMELOCK_REMOVE_VERIFIER: u64 = 86_400; // 24h
+pub const TIMELOCK_UPGRADE: u64 = 172_800; // 48h
 pub const TIMELOCK_ADD_GUARDIAN: u64 = 86_400; // 24h
 pub const TIMELOCK_REMOVE_GUARDIAN: u64 = 86_400; // 24h
 pub const TIMELOCK_RECOVERY: u64 = 604_800; // 7d — Ready-aligned
@@ -70,6 +71,7 @@ pub const ERR_OP_EXPIRED: felt252 = 'OP: expired';
 pub const ERR_OP_EXECUTED: felt252 = 'OP: already executed';
 pub const ERR_OP_CANCELLED: felt252 = 'OP: cancelled';
 pub const ERR_OP_UNKNOWN: felt252 = 'OP: unknown op_id';
+pub const ERR_OP_VOIDED: felt252 = 'OP: voided by owner change';
 pub const ERR_OP_PAYLOAD: felt252 = 'OP: payload mismatch';
 
 /// Standard op expiry window (14 days). Longer than any timelock so that

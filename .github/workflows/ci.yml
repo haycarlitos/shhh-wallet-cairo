@@ -9,17 +9,17 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Scarb
         uses: software-mansion/setup-scarb@v1
         with:
-          scarb-version: "2.14.0"
+          scarb-version: "2.22.0"
 
       - name: Install Starknet Foundry
-        uses: foundry-rs/setup-snfoundry@v3
+        uses: foundry-rs/setup-snfoundry@v6
         with:
-          starknet-foundry-version: "0.59.0"
+          starknet-foundry-version: "0.65.0"
 
       - name: scarb build
         run: scarb build

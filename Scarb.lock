@@ -3,21 +3,21 @@ version = 1
 
 [[package]]
 name = "corelib_imports"
-version = "0.1.2"
-source = "git+https://github.com/keep-starknet-strange/garaga.git?tag=v1.0.1#aa91b6504c86995789edb4e78f9f9ba20571625c"
+version = "0.1.4"
+source = "git+https://github.com/keep-starknet-strange/garaga.git?tag=v2.0.0#e63fd40d9c462e4e0554502ddddf250d1b2aa457"
 
 [[package]]
 name = "garaga"
-version = "1.0.1"
-source = "git+https://github.com/keep-starknet-strange/garaga.git?tag=v1.0.1#aa91b6504c86995789edb4e78f9f9ba20571625c"
+version = "2.0.0"
+source = "git+https://github.com/keep-starknet-strange/garaga.git?tag=v2.0.0#e63fd40d9c462e4e0554502ddddf250d1b2aa457"
 dependencies = [
  "corelib_imports",
 ]
 
 [[package]]
 name = "openzeppelin"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_account",
@@ -35,8 +35,8 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_access"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_interfaces",
  "openzeppelin_introspection",
@@ -44,8 +44,8 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_account"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_interfaces",
  "openzeppelin_introspection",
@@ -54,8 +54,8 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_finance"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_interfaces",
@@ -64,8 +64,8 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_governance"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_interfaces",
@@ -76,26 +76,26 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_interfaces"
-version = "2.1.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "2.2.0"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 
 [[package]]
 name = "openzeppelin_introspection"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_interfaces",
 ]
 
 [[package]]
 name = "openzeppelin_merkle_tree"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 
 [[package]]
 name = "openzeppelin_presets"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_account",
@@ -109,16 +109,16 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_security"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_interfaces",
 ]
 
 [[package]]
 name = "openzeppelin_token"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_access",
  "openzeppelin_interfaces",
@@ -128,13 +128,13 @@ dependencies = [
 
 [[package]]
 name = "openzeppelin_upgrades"
-version = "3.0.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "4.0.1"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 
 [[package]]
 name = "openzeppelin_utils"
-version = "2.1.0"
-source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v3.0.0#ddd3338e787a3fbf4a92b366640a57ee364390cb"
+version = "2.2.0"
+source = "git+https://github.com/OpenZeppelin/cairo-contracts.git?tag=v4.0.1#87e32f3d1269c80970201e086f3362d4b707368e"
 dependencies = [
  "openzeppelin_interfaces",
 ]
@@ -150,13 +150,13 @@ dependencies = [
 
 [[package]]
 name = "snforge_scarb_plugin"
-version = "0.59.0"
-source = "git+https://github.com/foundry-rs/starknet-foundry.git?tag=v0.59.0#f44def2e615f76bea93808b95118d864b4531ad5"
+version = "0.65.0"
+source = "git+https://github.com/foundry-rs/starknet-foundry.git?tag=v0.65.0#79d74ff88a1177837a5291296055a7206d94587e"
 
 [[package]]
 name = "snforge_std"
-version = "0.59.0"
-source = "git+https://github.com/foundry-rs/starknet-foundry.git?tag=v0.59.0#f44def2e615f76bea93808b95118d864b4531ad5"
+version = "0.65.0"
+source = "git+https://github.com/foundry-rs/starknet-foundry.git?tag=v0.65.0#79d74ff88a1177837a5291296055a7206d94587e"
 dependencies = [
  "snforge_scarb_plugin",
 ]

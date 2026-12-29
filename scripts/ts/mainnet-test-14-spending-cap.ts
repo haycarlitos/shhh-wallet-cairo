@@ -64,7 +64,7 @@
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { RpcProvider, Account, ec, hash, shortString } from 'starknet';
+import { RpcProvider, Account, ec, hash, CairoBytes31 } from 'starknet';
 import { computeSnip12Hash, type OutsideExecution } from './snip12-hash';
 import { computeShhhAddress } from './compute-wallet-address';
 
@@ -99,9 +99,9 @@ if (OP !== 'approve' && OP !== 'transfer') {
   fail(`OP must be 'approve' or 'transfer', got '${OP}'`);
 }
 
-const CHAIN_ID = shortString.encodeShortString('SN_MAIN');
-const ANY_CALLER = BigInt(shortString.encodeShortString('ANY_CALLER'));
-const SIG_VERSION_V2_SNIP12 = BigInt(shortString.encodeShortString('V2_SNIP12'));
+const CHAIN_ID = CairoBytes31.fromText('SN_MAIN').toHexString();
+const ANY_CALLER = BigInt(CairoBytes31.fromText('ANY_CALLER').toHexString());
+const SIG_VERSION_V2_SNIP12 = BigInt(CairoBytes31.fromText('V2_SNIP12').toHexString());
 
 const MAX_PER_CALL = BigInt(process.env.MAX_PER_CALL ?? '1000000'); // 1.0 USDC
 const MAX_PER_WINDOW = BigInt(process.env.MAX_PER_WINDOW ?? '1500000'); // 1.5 USDC
@@ -270,7 +270,7 @@ function buildSetupOe(wallet: string): { oe: OutsideExecution; calls: Call[]; si
   const signature: Felt[] = [
     hex(SIG_VERSION_V2_SNIP12),
     hex(0),
-    shortString.encodeShortString('STARK'),
+    CairoBytes31.fromText('STARK').toHexString(),
     r,
     s,
   ];
@@ -361,7 +361,7 @@ async function relayOe(
 
   let ok = exec === expect;
   if (expect === 'REVERTED') {
-    const matches = reason.includes(EXPECTED_REVERT) || reason.includes(hex(BigInt(shortString.encodeShortString(EXPECTED_REVERT))));
+    const matches = reason.includes(EXPECTED_REVERT) || reason.includes(hex(BigInt(CairoBytes31.fromText(EXPECTED_REVERT).toHexString())));
     ok = ok && matches;
     if (exec === 'REVERTED' && !matches) {
       console.log(`    WARNING: reverted, but reason did not mention "${EXPECTED_REVERT}"`);
@@ -391,11 +391,11 @@ function emitSncast(spender: string): void {
   if (!wallet) {
     // Phase 1 — deploy the throwaway V8.4 wallet.
     const ctor: Felt[] = [
-      shortString.encodeShortString('STARK'),
+      CairoBytes31.fromText('STARK').toHexString(),
       hex(STARK_VERIFIER_CLASS),
       hex(1),
       hex(OWNER_PUBKEY),
-      shortString.encodeShortString('primary'),
+      CairoBytes31.fromText('primary').toHexString(),
     ];
     const salt = hex(OWNER_PUBKEY);
     console.log('PHASE 1 — deploy the test wallet (class is already declared on mainnet):\n');
@@ -496,11 +496,11 @@ async function main(): Promise<void> {
 
   if (!wallet) {
     const ctor: Felt[] = [
-      shortString.encodeShortString('STARK'),
+      CairoBytes31.fromText('STARK').toHexString(),
       hex(STARK_VERIFIER_CLASS),
       hex(1),
       hex(OWNER_PUBKEY),
-      shortString.encodeShortString('primary'),
+      CairoBytes31.fromText('primary').toHexString(),
     ];
     if (SUBMIT) {
       console.log('deploying fresh V8.4 wallet via UDC...');

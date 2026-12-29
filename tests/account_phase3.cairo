@@ -40,7 +40,9 @@ fn test_phase3_e2e_ed25519_account_executes_target_call() {
         'ED25519', // primary_kind
         verifier_class.into(), // primary_verifier class hash
         2, // pubkey length
-        phase3_pubkey_low(), phase3_pubkey_high(), 'phantom-test' // label
+        phase3_pubkey_low(),
+        phase3_pubkey_high(),
+        'phantom-test' // label
     ];
     let account_addr: ContractAddress = addr(phase3_account_addr());
     account_class.deploy_at(@account_calldata, account_addr).unwrap();

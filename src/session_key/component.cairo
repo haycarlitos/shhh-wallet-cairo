@@ -11,7 +11,10 @@ pub mod SessionKeyComponent {
     use core::poseidon::poseidon_hash_span;
     use core::traits::Into;
     use starknet::account::Call;
-    use starknet::storage::{Map, StorageMapReadAccess, StorageMapWriteAccess};
+    use starknet::storage::{
+        Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
+        StoragePointerWriteAccess,
+    };
     use starknet::{get_block_timestamp, get_contract_address, get_tx_info};
     use crate::session_key::interface::SessionData;
 
@@ -23,6 +26,11 @@ pub mod SessionKeyComponent {
     pub struct Storage {
         pub session_keys: Map<felt252, SessionData>,
         pub session_entrypoints: Map<(felt252, u32), felt252>,
+        /// V8.6: a session is live only in the epoch it was added in.
+        /// Starting a new epoch ends all of them at once, including the
+        /// ones nobody remembers: sessions can't be listed on-chain.
+        pub sessions_epoch: u64,
+        pub session_epoch: Map<felt252, u64>,
     }
 
     // ----------------------------------------------------------------
@@ -34,6 +42,12 @@ pub mod SessionKeyComponent {
     pub enum Event {
         SessionKeyAdded: SessionKeyAdded,
         SessionKeyRevoked: SessionKeyRevoked,
+        AllSessionsRevoked: AllSessionsRevoked,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct AllSessionsRevoked {
+        pub new_epoch: u64,
     }
 
     #[derive(Drop, starknet::Event)]
@@ -102,6 +116,7 @@ pub mod SessionKeyComponent {
                 allowed_entrypoints_len: allowed_entrypoints.len(),
             };
             self.session_keys.write(session_key, sess);
+            self.session_epoch.write(session_key, self.sessions_epoch.read());
 
             // Store new allowed entrypoints
             let mut i: u32 = 0;
@@ -141,9 +156,22 @@ pub mod SessionKeyComponent {
             self.emit(SessionKeyRevoked { session_key });
         }
 
+        /// Ends every session. The embedding contract authorizes the call.
+        fn end_all_sessions(ref self: ComponentState<TContractState>) {
+            let new_epoch = self.sessions_epoch.read() + 1;
+            self.sessions_epoch.write(new_epoch);
+            self.emit(AllSessionsRevoked { new_epoch });
+        }
+
+        /// A session of an older epoch reads as all zeros, like a revoked one.
         fn get_session_data(
             self: @ComponentState<TContractState>, session_key: felt252,
         ) -> SessionData {
+            if self.session_epoch.read(session_key) != self.sessions_epoch.read() {
+                return SessionData {
+                    valid_until: 0, max_calls: 0, calls_used: 0, allowed_entrypoints_len: 0,
+                };
+            }
             self.session_keys.read(session_key)
         }
 
@@ -152,8 +180,7 @@ pub mod SessionKeyComponent {
         fn get_session_allowed_entrypoints_len(
             self: @ComponentState<TContractState>, session_key: felt252,
         ) -> u32 {
-            let s = self.session_keys.read(session_key);
-            s.allowed_entrypoints_len
+            self.get_session_data(session_key).allowed_entrypoints_len
         }
 
         fn get_session_allowed_entrypoint_at(
@@ -178,7 +205,7 @@ pub mod SessionKeyComponent {
         fn is_session_allowed_for_calls(
             self: @ComponentState<TContractState>, session_key: felt252, calls: Span<Call>,
         ) -> bool {
-            let session = self.session_keys.read(session_key);
+            let session = self.get_session_data(session_key);
             if session.valid_until == 0 {
                 return false;
             }
@@ -199,6 +226,7 @@ pub mod SessionKeyComponent {
             let EXECUTE_FROM_OUTSIDE_V2_SELECTOR: felt252 = selector!("execute_from_outside_v2");
             let SET_SPENDING_POLICY_SELECTOR: felt252 = selector!("set_spending_policy");
             let REMOVE_SPENDING_POLICY_SELECTOR: felt252 = selector!("remove_spending_policy");
+            let REVOKE_ALL_SELECTOR: felt252 = selector!("revoke_all_session_keys");
 
             let mut i: u32 = 0;
             loop {
@@ -216,7 +244,8 @@ pub mod SessionKeyComponent {
                     || sel == SET_PUBLIC_KEY_CAMEL_SELECTOR
                     || sel == EXECUTE_FROM_OUTSIDE_V2_SELECTOR
                     || sel == SET_SPENDING_POLICY_SELECTOR
-                    || sel == REMOVE_SPENDING_POLICY_SELECTOR {
+                    || sel == REMOVE_SPENDING_POLICY_SELECTOR
+                    || sel == REVOKE_ALL_SELECTOR {
                     return false;
                 }
                 i += 1;

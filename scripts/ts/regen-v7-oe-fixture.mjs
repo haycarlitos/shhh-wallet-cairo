@@ -32,7 +32,7 @@
 
 import * as ed from '@noble/ed25519';
 import * as garaga from 'garaga';
-import { hash, shortString } from 'starknet';
+import { hash, CairoBytes31 } from 'starknet';
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,8 +47,8 @@ const CHAIN_ID = 0x0n;
 const NONCE = 42n;
 const EXECUTE_AFTER = 0n;
 const EXECUTE_BEFORE = 1000n;
-const CALLER_FELT = BigInt(shortString.encodeShortString('ANY_CALLER')); // post-M-1
-const CALLS_TAG = BigInt(shortString.encodeShortString('SHHH_CALLS_V1'));
+const CALLER_FELT = BigInt(CairoBytes31.fromText('ANY_CALLER').toHexString()); // post-M-1
+const CALLS_TAG = BigInt(CairoBytes31.fromText('SHHH_CALLS_V1').toHexString());
 const NUM_CALLS = 0n;
 
 // Deterministic key — 32 bytes of 0x42 matches the comment in

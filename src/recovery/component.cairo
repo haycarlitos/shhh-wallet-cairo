@@ -21,8 +21,12 @@ pub mod RecoveryComponent {
         pub valid_after: u64,
         pub new_owner_hash: felt252, // poseidon commitment of new owner record
         pub is_active: bool,
+        /// V8.6: last moment it can be finalized. New fields go last:
+        /// clients decode by position.
+        pub expires_at: u64,
     }
 
+    pub const ERR_EXPIRED: felt252 = 'RECOVERY: expired';
     pub const ERR_NO_PENDING: felt252 = 'RECOVERY: no pending op';
     pub const ERR_PENDING_EXISTS: felt252 = 'RECOVERY: already pending';
     pub const ERR_TIMELOCK_NOT_MET: felt252 = 'RECOVERY: timelock not met';
@@ -75,15 +79,20 @@ pub mod RecoveryComponent {
             ref self: ComponentState<TContractState>,
             new_owner_hash: felt252,
             timelock_seconds: u64,
+            expiry_seconds: u64,
         ) {
             let existing = self.pending.read();
-            assert(!existing.is_active, ERR_PENDING_EXISTS);
             let now = get_block_timestamp();
+            // V8.6: an expired record no longer blocks a new recovery.
+            // Only an owner can cancel one, and recovery exists for when
+            // no owner can sign.
+            assert(!existing.is_active || now > existing.expires_at, ERR_PENDING_EXISTS);
             let rec = PendingRecovery {
                 initiated_at: now,
                 valid_after: now + timelock_seconds,
                 new_owner_hash,
                 is_active: true,
+                expires_at: now + timelock_seconds + expiry_seconds,
             };
             self.pending.write(rec);
             self.emit(RecoveryInitiated { new_owner_hash, valid_after: rec.valid_after });
@@ -93,11 +102,32 @@ pub mod RecoveryComponent {
         fn cancel(ref self: ComponentState<TContractState>) {
             let existing = self.pending.read();
             assert(existing.is_active, ERR_NO_PENDING);
-            let cleared = PendingRecovery {
-                initiated_at: 0_u64, valid_after: 0_u64, new_owner_hash: 0, is_active: false,
-            };
-            self.pending.write(cleared);
+            self._clear();
             self.emit(RecoveryCancelled {});
+        }
+
+        /// V8.6: removing or rotating any key drops a pending recovery,
+        /// whoever it names: the proposer recorded on it is only what the
+        /// signer wrote, and an owner may write a guardian's id.
+        fn cancel_if_pending(ref self: ComponentState<TContractState>) {
+            if self.pending.read().is_active {
+                self._clear();
+                self.emit(RecoveryCancelled {});
+            }
+        }
+
+        fn _clear(ref self: ComponentState<TContractState>) {
+            self
+                .pending
+                .write(
+                    PendingRecovery {
+                        initiated_at: 0_u64,
+                        valid_after: 0_u64,
+                        new_owner_hash: 0,
+                        is_active: false,
+                        expires_at: 0_u64,
+                    },
+                );
         }
 
         /// Permissionless after timelock. Returns the new_owner_hash so the
@@ -106,11 +136,9 @@ pub mod RecoveryComponent {
             let existing = self.pending.read();
             assert(existing.is_active, ERR_NO_PENDING);
             assert(get_block_timestamp() >= existing.valid_after, ERR_TIMELOCK_NOT_MET);
+            assert(get_block_timestamp() <= existing.expires_at, ERR_EXPIRED);
             let new_owner_hash = existing.new_owner_hash;
-            let cleared = PendingRecovery {
-                initiated_at: 0_u64, valid_after: 0_u64, new_owner_hash: 0, is_active: false,
-            };
-            self.pending.write(cleared);
+            self._clear();
             self.emit(RecoveryFinalized { new_owner_hash });
             new_owner_hash
         }

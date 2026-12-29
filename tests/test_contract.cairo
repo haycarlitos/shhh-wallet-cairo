@@ -165,7 +165,9 @@ fn test_outside_execution_wrong_owner() {
     // Deploy with a DIFFERENT pubkey than what's in the signature.
     // Garaga v1.0+: Py comes from storage, so wrong pubkey → invalid signature.
     let contract = declare("ShhhWallet").unwrap().contract_class();
-    let calldata: Array<felt252> = array![0xAAAA, 0xBBBB // wrong pubkey
+    let calldata: Array<felt252> = array![
+        0xAAAA,
+        0xBBBB // wrong pubkey
     ];
     let target: ContractAddress = TEST_CONTRACT_ADDR.try_into().unwrap();
     let (_, _) = contract.deploy_at(@calldata, target).unwrap();

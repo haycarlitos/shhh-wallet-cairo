@@ -6,12 +6,23 @@ V8 launched 2026-04-28 with six classes. As of 2026-10-14 there are
 - **12 active classes** for new deploys: V8.5 `ShhhAccount`, the 10 V8.2 verifier classes, and `StarkSnip12Verifier`.
 - **5 deprecated `ShhhAccount` classes** (V8.0 / V8.1 / V8.2 / V8.3 / V8.4) retained for legacy recognition; they have unfixed audit findings or known limitations from earlier review cycles and must not be used for new deploys. V8.4 was deprecated on 2026-10-14 because its single-owner path does not enforce the threshold ([`v8-5-audit-entry.md`](./v8-5-audit-entry.md)).
 
+**V8.6 (2026-12-29), in testing.** Two more classes, built with Scarb 2.22.0:
+
+| Class | Hash | Declare tx | Fee |
+|---|---|---|---|
+| `ShhhAccount` V8.6 | `0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606` | `0x5e28d16a86274a34f95337085912114bd6360db0daaccf28d918f554cc8ec77` | 40.13 STRK |
+| `InPlaceMover` | `0x0534f7aaa3c979aedbe611cb9e37d4c745bcd6cd110035e3ba44ea187b61b3af` | `0x1d2480cc96100365376718e7177988e1aa6f9ebe7e2c5c74723b498fe5eff03` | 1.04 STRK |
+
+V8.5 stays the class for new wallets until the V8.6 mainnet suite ends. The rest of this page is about V8.5 and older.
+
 Hashes are deterministic functions of the compiled Sierra, so the
 values in the tables below were known and published before declare
 and verified byte-for-byte post-declare.
 
-Build environment: Scarb 2.14.0 / Cairo 2.14 / Sierra 1.7. Branch
-`v8-robust` at the most recent merge commit.
+Build environment of V8.5 and older: Scarb 2.14.0 / Cairo 2.14 / Sierra
+1.7, at commit `ab9a9e9` or earlier. Since V8.6 the repo builds with Scarb
+2.22.0 (Sierra 1.10.0, the only version mainnet accepts since 2026-12-10), so
+the current branch gives other hashes. To reproduce these, check out `ab9a9e9`.
 
 For declare-tx hashes, fees, and per-user cost estimates see
 [`mainnet-deployment.md`](./mainnet-deployment.md). Audit-trail
@@ -133,16 +144,12 @@ Total declare cost: ~353 STRK across the 17 classes (283 through V8.3 + 43.67 V8
 V8.0 / V8.1 / V8.2 / V8.3 / V8.4 `ShhhAccount` classes stay declared
 for legacy recognition but are deprecated for new deploys. V8.1
 verifier class hashes are incompatible with V8.2+ ShhhAccount because
-they lack `validate_pubkey`. Existing V8.x instances do not have a
-self-upgrade path — the only path from V8.0–V8.4 to V8.5 is to deploy
-a fresh V8.5 account at a new address and migrate funds manually. A
-V8.4 wallet that stays at threshold 1 is not affected by the V8.5
-finding and does not need to move.
-
-Phase 13 + 14 external audits target the V8.5 commit. If an external
-audit finding requires a redeploy, V8.6 = new class hash + opt-in
-new-address deploy (existing V8.x wallets keep working at their
-current class).
+they lack `validate_pubkey`. V8.0 to V8.5 have
+no upgrade function. V8.4 and V8.5 wallets can move to V8.6
+and keep their address: see
+[`v8-6-audit-entry.md`](./v8-6-audit-entry.md). V8.0 to V8.3 wallets need a
+new account. A V8.4 wallet that stays at threshold 1 is not affected by the
+V8.5 finding.
 
 ## How to reproduce
 
@@ -161,7 +168,7 @@ done
 
 The output MUST match the table above byte-for-byte; if it doesn't,
 the local Scarb / Cairo / Sierra versions drifted from the pinned
-values in `Scarb.toml` (`scarb 2.14.0` / `snforge_std v0.59.0`).
+values of commit `ab9a9e9` (`scarb 2.14.0` / `snforge_std v0.59.0`).
 
 ## Re-declare (only if a future V8.x is published)
 

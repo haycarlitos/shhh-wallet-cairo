@@ -63,7 +63,7 @@ run_mutant() {
   if cmp -s "${file}" "${file}.bak"; then
     echo "    SKIP: sed pattern did not match; guard may have been renamed"
     mv "${file}.bak" "${file}"
-    return 0
+    return 1
   fi
 
   set +e
@@ -139,7 +139,7 @@ run_mutant "l1_pubkey_range" \
 # Nonce dedup — remove the replay check.
 run_mutant "nonce_dedup" \
   "src/account.cairo" \
-  "s/assert\\(!self\\.oe_nonces\\.read\\(outside_execution\\.nonce\\), 'SRC9: duplicate nonce'\\);/\\/\\/ NONCE GUARD REMOVED BY MUTANT/" \
+  "s/assert\\(!_nonce_used\\(@self, outside_execution\\.nonce\\), 'SRC9: duplicate nonce'\\);/\\/\\/ NONCE GUARD REMOVED BY MUTANT/" \
   || FAILED+=("nonce_dedup")
 
 # Timelock off-by-one — flip `>=` to `>`.
@@ -154,11 +154,11 @@ run_mutant "threshold_invariant" \
   "s/assert\\(new_u32 <= total, ERR_THRESHOLD_TOO_HIGH\\);/\\/\\/ THRESHOLD GUARD REMOVED BY MUTANT/" \
   || FAILED+=("threshold_invariant")
 
-# V8 session-key blocklist — remove the initiate_recovery entry so a
-# session key could elevate to a guardian recovery.
+# Sessions never call the wallet itself. Without this a session whose
+# whitelist names an administrative function could reach it.
 run_mutant "v8_blocklist" \
   "src/account.cairo" \
-  "s/\\|\\| sel == selector!\\(\"initiate_recovery\"\\)/\\/\\/ BLOCKLIST ENTRY REMOVED/" \
+  "s/if \\*call\\.to == self_addr \\{/if false {/" \
   || FAILED+=("v8_blocklist")
 
 echo

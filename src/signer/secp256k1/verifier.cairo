@@ -124,9 +124,9 @@ pub mod Secp256k1Verifier {
 
         /// Audit M-1 (V8.2) — secp256k1 pubkey is `(x, y)` as four
         /// LE u128 halves. Validates length + that the point is on
-        /// the secp256k1 curve via `secp256_ec_new_syscall` (returns
-        /// `Err` for off-curve, `Ok(None)` for (0,0)). Both map to
-        /// `false`. Graceful — no panics.
+        /// the secp256k1 curve via `secp256_ec_new_syscall`. It does NOT
+        /// refuse (0, 0), the point at infinity, which anyone can sign
+        /// for: the account does, since V8.6. No panics.
         fn validate_pubkey(self: @ContractState, pubkey: Span<felt252>) -> bool {
             if pubkey.len() != 4_u32 {
                 return false;

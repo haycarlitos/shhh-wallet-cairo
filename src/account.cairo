@@ -37,9 +37,12 @@ pub mod ShhhAccount {
     use crate::governance::component::GovernanceComponent;
     use crate::governance::pending_ops::{
         DEFAULT_OP_EXPIRY_SECONDS, OP_ADD_OWNER, OP_ADD_VERIFIER_CLASS, OP_REMOVE_OWNER,
-        OP_REMOVE_VERIFIER_CLASS, OP_ROTATE_OWNER, OP_SET_THRESHOLD, PendingOp, TIMELOCK_ADD_OWNER,
-        TIMELOCK_ADD_VERIFIER, TIMELOCK_RECOVERY, TIMELOCK_REMOVE_OWNER, TIMELOCK_REMOVE_VERIFIER,
-        TIMELOCK_ROTATE_OWNER, TIMELOCK_SET_THRESHOLD,
+        OP_REMOVE_VERIFIER_CLASS, OP_ROTATE_OWNER, OP_SET_THRESHOLD, OP_UPGRADE, PendingOp,
+        TIMELOCK_ADD_OWNER, TIMELOCK_ADD_VERIFIER, TIMELOCK_RECOVERY, TIMELOCK_REMOVE_OWNER,
+        TIMELOCK_REMOVE_VERIFIER, TIMELOCK_ROTATE_OWNER, TIMELOCK_SET_THRESHOLD, TIMELOCK_UPGRADE,
+    };
+    use crate::migration::{
+        IUpgradeTargetDispatcher, IUpgradeTargetDispatcherTrait, KIND_MOVE, UPGRADE_ACCEPTED,
     };
     use crate::outside_execution::{
         ISRC9_V2, ISRC9_V2_ID, OutsideExecution, SIG_VERSION_V2_SNIP12, SIG_VERSION_V2_THRESHOLD,
@@ -50,7 +53,9 @@ pub mod ShhhAccount {
     use crate::recovery::component::RecoveryComponent;
     use crate::session_key::component::SessionKeyComponent;
     use crate::session_key::interface::SessionData;
-    use crate::signer::interface::{ISIGNER_ID, ISignerDispatcherTrait, ISignerLibraryDispatcher};
+    use crate::signer::interface::{
+        ISIGNER_ID, ISignerDispatcherTrait, ISignerLibraryDispatcher, KIND_BLS12_381,
+    };
     use crate::spending_policy::component::SpendingPolicyComponent;
     use crate::spending_policy::interface::SpendingPolicy;
 
@@ -65,30 +70,22 @@ pub mod ShhhAccount {
     /// Owner-envelope header min length: [version_tag, owner_id, kind_tag].
     pub const OE_OWNER_ENVELOPE_HEADER_LEN: u32 = 3;
 
+    /// SNIP-6 interface id (`__execute__`, `__validate__`,
+    /// `is_valid_signature`). Same value as OpenZeppelin's `ISRC6_ID`.
+    pub const ISRC6_ID: felt252 = 0x2ceccef7f994940b3962a6c67e0ba4fcd37df7d131417c604f91e03caecc1cd;
+
     /// Storage slot of the OZ AccountComponent's `Account_public_key`
     /// field on the legacy sessions-smart-contract class. Read by
     /// `bootstrap_from_sessions_signed` (V8.4, audit C-1 fix) to bind
     /// the supplied `public_key` to the preserved sessions owner.
     ///
-    /// **ABI-tied to OZ AccountComponent v3.0.0** — verified against
-    /// `github.com/OpenZeppelin/cairo-contracts` tag `v3.0.0`,
-    /// `packages/account/src/account.cairo`, which declares
-    /// `pub Account_public_key: felt252` inside `AccountComponent::Storage`.
-    /// Substorage v0 places this field at the top-level slot keyed by
-    /// `selector!("Account_public_key")`.
-    ///
-    /// **Maintenance contract**: if `Scarb.toml`'s `openzeppelin` git
-    /// tag is bumped past `v3.0.0`, the OZ source MUST be re-verified
-    /// against this constant before merge. A rename in OZ (e.g., to
-    /// `public_key` without the `Account_` prefix, or to a different
-    /// substorage layout in v4.0.0+) silently breaks
-    /// `bootstrap_from_sessions_signed` for any sessions wallet minted
-    /// off the newer OZ class — the slot read returns zero, the
-    /// 'MIG: no legacy pk' branch fires, and stranded-state recovery
-    /// is permanently unreachable for those wallets. The error fail-
-    /// closes safely (no takeover surface), but legitimate users
-    /// cannot recover. Treat any OZ bump as gated on re-verifying
-    /// this slot.
+    /// **Tied to the legacy class, not to this repo's OpenZeppelin tag.**
+    /// The sessions contract was built with OpenZeppelin `v3.0.0`, whose
+    /// `AccountComponent::Storage` declares `Account_public_key`, a
+    /// top-level slot under substorage v0. `v4.0.1` keeps the name (checked
+    /// 2026-12-28). A legacy class built on a release that renames it would
+    /// read zero here and stop at 'MIG: no legacy pk': nobody takes the
+    /// wallet, but its owner can't use this path either.
     ///
     /// **V8-side invariant (audit INFO-2, 2026-05-14)**: no V8
     /// component embedded via `#[substorage(v0)]` may declare a
@@ -124,12 +121,12 @@ pub mod ShhhAccount {
     // for protected entrypoints.
     impl SessionKeyHasOwnerImpl of SessionKeyComponent::HasAccountOwner<ContractState> {
         fn assert_only_self(self: @ContractState) {
-            assert(get_caller_address() == get_contract_address(), 'SHHH: caller != self');
+            _assert_self_call(self);
         }
     }
     impl SpendingPolicyHasOwnerImpl of SpendingPolicyComponent::HasAccountOwner<ContractState> {
         fn assert_only_self(self: @ContractState) {
-            assert(get_caller_address() == get_contract_address(), 'SHHH: caller != self');
+            _assert_self_call(self);
         }
     }
 
@@ -143,7 +140,12 @@ pub mod ShhhAccount {
         // Kind → verifier class hash. Mutating this is restricted to
         // `caller == self` until Phase 5 wires timelocked governance.
         verifier_classes: Map<felt252, ClassHash>,
-        // SRC9 nonces.
+        // SRC9 nonces. V8.6: named like OpenZeppelin's SRC9Component field,
+        // which the legacy sessions contract used, so a migrated account
+        // remembers the outside executions it already ran.
+        SRC9_nonces: Map<felt252, bool>,
+        // Outside executions a V8.4 or V8.5 wallet ran before moving to
+        // this class in place. Only read.
         oe_nonces: Map<felt252, bool>,
         // Reentrancy guard — set for the duration of
         // `execute_from_outside_v2`. Any subcall that tries to re-enter
@@ -161,7 +163,7 @@ pub mod ShhhAccount {
         // `dispatcher.verify(...)` library_call and refuse self-calls
         // while it's set. Trust model is governance-vetted verifier
         // classes; this is defense-in-depth in case a malicious class
-        // makes it through the 48h ADD_VERIFIER timelock unanimously.
+        // makes it through the 48h ADD_VERIFIER timelock.
         inside_verifier: bool,
         // Components.
         #[substorage(v0)]
@@ -170,8 +172,8 @@ pub mod ShhhAccount {
         owners: OwnerSetComponent::Storage,
         #[substorage(v0)]
         governance: GovernanceComponent::Storage,
-        // `recovery.pending` and `governance.pending` namespaced under
-        // their own substorage prefixes — physically distinct slots.
+        // `recovery.pending` and `governance.pending` share a name but not a
+        // slot: the first is a single value and the second a map.
         #[allow(starknet::colliding_storage_paths)]
         #[substorage(v0)]
         recovery: RecoveryComponent::Storage,
@@ -201,6 +203,13 @@ pub mod ShhhAccount {
         VerifierClassRemoved: VerifierClassRemoved,
         OutsideExecutionExecuted: OutsideExecutionExecuted,
         ThresholdOutsideExecutionExecuted: ThresholdOutsideExecutionExecuted,
+        Upgraded: Upgraded,
+    }
+
+    /// The account changed class. Same name and shape as OpenZeppelin's.
+    #[derive(Drop, starknet::Event)]
+    struct Upgraded {
+        class_hash: ClassHash,
     }
 
     /// Fired once in the constructor. Carries the primary owner's salt
@@ -284,6 +293,10 @@ pub mod ShhhAccount {
 
         // Register verifier class for the primary kind.
         self.verifier_classes.write(primary_kind, primary_verifier);
+        // V8.6: the primary key gets the check that added, rotated and
+        // recovered keys already had. A key off its curve, or a verifier
+        // class that isn't declared, fails here and not after funding.
+        _validate_pubkey_via_verifier(ref self, primary_kind, pubkey);
 
         // SRC5: canonical SNIP-9 V2 interface (audit H-2) + ISigner_V1
         // trait surface so paymasters / SDKs can discover that this
@@ -291,6 +304,7 @@ pub mod ShhhAccount {
         // to infer it from the kind registry.
         self.src5.register_interface(ISRC9_V2_ID);
         self.src5.register_interface(ISIGNER_ID);
+        self.src5.register_interface(ISRC6_ID);
 
         // Events (indexer rule: emit full state for the primary owner).
         self
@@ -366,8 +380,8 @@ pub mod ShhhAccount {
             assert(now < outside_execution.execute_before, 'SRC9: too late');
 
             // 3. Nonce replay.
-            assert(!self.oe_nonces.read(outside_execution.nonce), 'SRC9: duplicate nonce');
-            self.oe_nonces.write(outside_execution.nonce, true);
+            assert(!_nonce_used(@self, outside_execution.nonce), 'SRC9: duplicate nonce');
+            self.SRC9_nonces.write(outside_execution.nonce, true);
 
             // 4. Bounds (M-3).
             let calls_count = outside_execution.calls.len();
@@ -391,12 +405,24 @@ pub mod ShhhAccount {
                     ref self, outside_execution.calls, signature, message_hash,
                 );
                 let session_pubkey = *signature.at(0);
+                // V8.6: with an empty whitelist a session can call any
+                // function, and most ways to move a token (burn, redeem, a
+                // bridge) aren't counted. A limit needs a whitelist.
+                assert(
+                    !self.spending_policy.is_limited(session_pubkey)
+                        || self.session_key.get_session_allowed_entrypoints_len(session_pubkey) > 0,
+                    'SESSION: limit needs whitelist',
+                );
                 // Spending caps enforce at execute time, not validate.
                 self
                     .spending_policy
                     .check_and_update_spending(session_pubkey, outside_execution.calls);
 
                 let results = _execute_calls_atomic_span(outside_execution.calls);
+                // V8.6: nothing a session approved stays approved.
+                self
+                    .spending_policy
+                    .clear_session_allowances(session_pubkey, outside_execution.calls);
                 self
                     .emit(
                         OutsideExecutionExecuted {
@@ -416,44 +442,10 @@ pub mod ShhhAccount {
             let version_tag = *signature.at(0);
 
             if version_tag == SIG_VERSION_V2_THRESHOLD {
-                // Threshold envelope: [V2_THRESHOLD, n, env_1_len, env_1..., env_2_len, env_2...]
-                let n_felt = *signature.at(1);
-                let n: u32 = n_felt.try_into().expect('THRESH: bad n');
-                assert(n >= 2_u32, 'THRESH: need >= 2 envelopes');
-                assert(n <= self.owners.owner_count(), 'THRESH: n > owner_count');
-
-                let mut cursor: u32 = 2;
-                let mut total_weight: u32 = 0;
-                let mut seen_ids: Array<u32> = array![];
-                let threshold: u8 = self.owners.threshold_value();
-                let mut i: u32 = 0;
-                while i < n {
-                    assert(cursor < signature.len(), 'THRESH: truncated');
-                    let env_len: u32 = (*signature.at(cursor))
-                        .try_into()
-                        .expect('THRESH: bad env_len');
-                    cursor += 1;
-                    assert(env_len >= 2_u32, 'THRESH: inner too short');
-                    assert(cursor + env_len <= signature.len(), 'THRESH: env overflow');
-                    let sub = _slice_range(signature, cursor, cursor + env_len);
-                    let (owner_id, _kind, weight) = _verify_sub_envelope(
-                        ref self, sub, message_hash,
-                    );
-                    // Duplicate owner_id rejection.
-                    let mut k: u32 = 0;
-                    while k < seen_ids.len() {
-                        assert(*seen_ids.at(k) != owner_id, 'THRESH: duplicate owner_id');
-                        k += 1;
-                    }
-                    seen_ids.append(owner_id);
-                    let w_u32: u32 = weight.into();
-                    total_weight += w_u32;
-                    cursor += env_len;
-                    i += 1;
-                }
-                assert(cursor == signature.len(), 'THRESH: trailing bytes');
-                let thr_u32: u32 = threshold.into();
-                assert(total_weight >= thr_u32, 'THRESH: below threshold');
+                let (n, total_weight) = _verify_threshold_envelope(
+                    ref self, signature, message_hash,
+                );
+                let threshold = self.owners.threshold_value();
 
                 let results = _execute_calls_atomic_span(outside_execution.calls);
 
@@ -532,24 +524,12 @@ pub mod ShhhAccount {
                 );
             }
 
-            let kind_tag = *signature.at(2);
-            assert(kind_tag == owner.kind, 'SHHH: kind mismatch');
-
-            let verifier_class = self.verifier_classes.read(owner.kind);
-            assert(Into::<ClassHash, felt252>::into(verifier_class) != 0, 'SHHH: verifier missing');
-
-            let pubkey = self.owners.read_pubkey_bytes(owner);
-            let verifier_payload = _slice_from(signature, OE_OWNER_ENVELOPE_HEADER_LEN);
-            let dispatcher = ISignerLibraryDispatcher { class_hash: verifier_class };
-            // Audit M-2 (2026-05-07): raise the inside_verifier flag so a
-            // malicious verifier class can't recurse into a
-            // `_assert_self_call`-gated mutator while we hold an open
-            // library_call. Lower it before assert(ok) so the
-            // signature-invalid revert path doesn't leak the flag.
-            self.inside_verifier.write(true);
-            let ok = dispatcher.verify(message_hash, pubkey.span(), verifier_payload);
-            self.inside_verifier.write(false);
-            assert(ok, 'SHHH: signature invalid');
+            assert(*signature.at(2) == owner.kind, 'SHHH: kind mismatch');
+            let payload = _slice_from(signature, OE_OWNER_ENVELOPE_HEADER_LEN);
+            assert(
+                _verify_owner_payload(ref self, owner, payload, message_hash),
+                'SHHH: signature invalid',
+            );
 
             // 6. Atomic multicall (H-1).
             let results = _execute_calls_atomic_span(outside_execution.calls);
@@ -570,7 +550,60 @@ pub mod ShhhAccount {
         }
 
         fn is_valid_outside_execution_nonce(self: @ContractState, nonce: felt252) -> bool {
-            !self.oe_nonces.read(nonce)
+            !_nonce_used(self, nonce)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // SNIP-6 signature check (V8.6).
+    //
+    // Takes the owner envelopes `execute_from_outside_v2` takes, over the
+    // hash the caller gives, and asks for the same weight. A session, a
+    // guardian or an owner below the threshold can't speak for the wallet.
+    // As in every SNIP-6 account, the caller builds a hash that names this
+    // account; SNIP-12 does.
+    //
+    // Answers 'VALID', or 0 when a single owner's signature doesn't match.
+    // Everything else that isn't valid reverts: a malformed envelope, a
+    // signer that can't speak for the wallet, or a threshold envelope with
+    // one bad signature.
+    //
+    // ECDSA alone lets anyone sign the hash 0, and the curve order, which is
+    // 0 for the curve. No SNIP-12 message has those hashes: refused here, for
+    // callers that pass a hash nobody set.
+    // ------------------------------------------------------------------
+
+    #[external(v0)]
+    fn is_valid_signature(
+        self: @ContractState, hash: felt252, signature: Array<felt252>,
+    ) -> felt252 {
+        // A read for whoever calls it. Inside, the verifier still runs with
+        // `inside_verifier` raised, and that flag has to be written.
+        let mut self = unsafe_new_contract_state();
+        if hash == 0 || hash == core::ec::stark_curve::ORDER {
+            return 0;
+        }
+        let signature = signature.span();
+        assert(signature.len() <= MAX_SIGNATURE_FELTS, 'M3: signature too long');
+        assert(signature.len() > OE_OWNER_ENVELOPE_HEADER_LEN, 'SRC6: sig too short');
+        let version_tag = *signature.at(0);
+        if version_tag == SIG_VERSION_V2_THRESHOLD {
+            _verify_threshold_envelope(ref self, signature, hash);
+            return starknet::VALIDATED;
+        }
+        assert(version_tag == SIG_VERSION_V2_SNIP12, 'SHHH: unsupported sig version');
+        let owner_id: u32 = (*signature.at(1)).try_into().expect('SHHH: bad owner_id');
+        assert(owner_id < self.owners.owner_count(), 'SHHH: unknown owner_id');
+        let owner = self.owners.get_owner(owner_id);
+        assert(!owner.revoked, 'SHHH: owner revoked');
+        assert(owner.role == ROLE_OWNER, 'SHHH: signer not an owner');
+        assert(owner.weight >= self.owners.threshold_value(), 'SHHH: below threshold');
+        assert(*signature.at(2) == owner.kind, 'SHHH: kind mismatch');
+        let payload = _slice_from(signature, OE_OWNER_ENVELOPE_HEADER_LEN);
+        if _verify_owner_payload(ref self, owner, payload, hash) {
+            starknet::VALIDATED
+        } else {
+            0
         }
     }
 
@@ -578,8 +611,9 @@ pub mod ShhhAccount {
     // Phase 5 — timelocked governance.
     //
     // Every structural mutation (add_owner / remove_owner / rotate /
-    // threshold / verifier-class) goes through propose → wait-timelock →
-    // execute. During the window any single owner can cancel via OE.
+    // threshold / verifier-class / upgrade) goes through propose → wait →
+    // execute. During the window the owners can cancel, with the same
+    // threshold as any other call.
     // All propose_* + cancel_pending_op are caller==self gated so they
     // can only be invoked as a sub-call of a verified OE multicall.
     // execute_pending_* is PERMISSIONLESS after the timelock — the user
@@ -630,6 +664,12 @@ pub mod ShhhAccount {
 
     fn _payload_remove_verifier(kind: felt252) -> felt252 {
         core::poseidon::poseidon_hash_span(array![kind].span())
+    }
+
+    fn _payload_upgrade(new_class: ClassHash, data: Span<felt252>) -> felt252 {
+        core::poseidon::poseidon_hash_span(
+            array![new_class.into(), core::poseidon::poseidon_hash_span(data)].span(),
+        )
     }
 
     // -----------------------------------------------------------------
@@ -746,6 +786,20 @@ pub mod ShhhAccount {
             )
     }
 
+    /// V8.6: moves the wallet to another class, keeping address and funds.
+    /// `data` is handed to the new class.
+    #[external(v0)]
+    fn propose_upgrade(
+        ref self: ContractState, proposer: u32, new_class: ClassHash, data: Array<felt252>,
+    ) -> felt252 {
+        _assert_self_call(@self);
+        assert(new_class.is_non_zero(), 'UPGRADE: class is zero');
+        let payload = _payload_upgrade(new_class, data.span());
+        self
+            .governance
+            .propose(OP_UPGRADE, proposer, payload, TIMELOCK_UPGRADE, DEFAULT_OP_EXPIRY_SECONDS)
+    }
+
     // -----------------------------------------------------------------
     // Execute entrypoints (permissionless, post-timelock).
     // Caller re-provides the op arguments. The account recomputes the
@@ -788,6 +842,8 @@ pub mod ShhhAccount {
         let op = self.governance.assert_ready(op_id, expected);
         assert(op.op_kind == OP_REMOVE_OWNER, 'OP: wrong op_kind');
         self.owners.remove_owner(owner_id);
+        self.recovery.cancel_if_pending();
+        _end_delegated_power(ref self);
         self.governance.mark_executed(op_id);
     }
 
@@ -805,6 +861,8 @@ pub mod ShhhAccount {
         // rotation as on registration. Runs after governance gate.
         _validate_pubkey_via_verifier(ref self, owner.kind, new_span);
         self.owners.rotate_owner_pubkey(owner_id, new_hash, new_span);
+        self.recovery.cancel_if_pending();
+        _end_delegated_power(ref self);
         self.governance.mark_executed(op_id);
     }
 
@@ -840,10 +898,57 @@ pub mod ShhhAccount {
         let expected = _payload_remove_verifier(kind);
         let op = self.governance.assert_ready(op_id, expected);
         assert(op.op_kind == OP_REMOVE_VERIFIER_CLASS, 'OP: wrong op_kind');
+        // V8.6: an owner whose verifier is gone can't sign, and if it was
+        // the last one the account is locked for good.
+        assert(!self.owners.is_kind_in_use(kind), 'SHHH: kind in use');
         assert(kind != self.primary_kind.read(), 'SHHH: cant remove primary kind');
         self.verifier_classes.write(kind, 0.try_into().unwrap());
         self.governance.mark_executed(op_id);
         self.emit(VerifierClassRemoved { kind });
+    }
+
+    /// Changes the class and asks the new one to take over in the same
+    /// transaction. A class without `accept_upgrade` reverts here, so the
+    /// hash of some other contract can't leave the wallet useless. It doesn't
+    /// prove that the new class works: the owners approve that.
+    #[external(v0)]
+    fn execute_upgrade(
+        ref self: ContractState, op_id: felt252, new_class: ClassHash, data: Array<felt252>,
+    ) {
+        let expected = _payload_upgrade(new_class, data.span());
+        let op = self.governance.assert_ready(op_id, expected);
+        assert(op.op_kind == OP_UPGRADE, 'OP: wrong op_kind');
+        self.governance.mark_executed(op_id);
+        syscalls::replace_class_syscall(new_class).expect('UPGRADE: class not declared');
+        let accepted = IUpgradeTargetDispatcher { contract_address: get_contract_address() }
+            .accept_upgrade(data);
+        assert(accepted == UPGRADE_ACCEPTED, 'UPGRADE: not accepted');
+        self.emit(Upgraded { class_hash: new_class });
+    }
+
+    /// Called by the class this wallet had before, right after the change:
+    /// `execute_upgrade` above, or `InPlaceMover` for V8.4 and V8.5.
+    ///
+    /// Ends the sessions, limits, proposals and recovery of the old class,
+    /// because they were stored under other rules. Owners and guardians stay,
+    /// and so do token allowances: the contract can't list them. Safe to
+    /// repeat. It can't use `_assert_self_call`: V8.4 and V8.5 hold
+    /// `inside_verifier` while the mover runs.
+    #[external(v0)]
+    fn accept_upgrade(ref self: ContractState, data: Array<felt252>) -> felt252 {
+        assert(get_caller_address() == get_contract_address(), 'SHHH: caller != self');
+        assert(self.primary_kind.read() != 0, 'UPGRADE: not a V8 wallet');
+        assert(data.is_empty(), 'UPGRADE: unexpected data');
+        _end_delegated_power(ref self);
+        self.recovery.cancel_if_pending();
+        if self.verifier_classes.read(KIND_MOVE).is_non_zero() {
+            self.verifier_classes.write(KIND_MOVE, Zero::zero());
+            self.emit(VerifierClassRemoved { kind: KIND_MOVE });
+        }
+        self.src5.register_interface(ISRC9_V2_ID);
+        self.src5.register_interface(ISIGNER_ID);
+        self.src5.register_interface(ISRC6_ID);
+        UPGRADE_ACCEPTED
     }
 
     // -----------------------------------------------------------------
@@ -907,7 +1012,11 @@ pub mod ShhhAccount {
         let commitment = _recovery_new_owner_commitment(
             new_owner_kind, pubkey_hash, new_role, new_weight, new_label,
         );
-        self.recovery.initiate(commitment, TIMELOCK_RECOVERY);
+        // V8.6: refuse now what `finalize_recovery` would refuse in seven
+        // days, while the guardian can still correct it.
+        self.owners.assert_can_add_owner(pubkey_hash, new_role, new_weight);
+        _validate_pubkey_via_verifier(ref self, new_owner_kind, new_pubkey_bytes.span());
+        self.recovery.initiate(commitment, TIMELOCK_RECOVERY, DEFAULT_OP_EXPIRY_SECONDS);
     }
 
     #[external(v0)]
@@ -945,6 +1054,7 @@ pub mod ShhhAccount {
         // Same `_validate_pubkey_via_verifier` library_call as
         // `execute_add_owner` / `execute_rotate_owner`.
         _validate_pubkey_via_verifier(ref self, new_owner_kind, pubkey_span);
+        _end_delegated_power(ref self);
         self
             .owners
             .add_owner(new_owner_kind, pubkey_hash, pubkey_span, new_role, new_weight, new_label)
@@ -982,6 +1092,13 @@ pub mod ShhhAccount {
     #[external(v0)]
     fn revoke_session_key(ref self: ContractState, session_key: felt252) {
         self.session_key.revoke_session_key(session_key)
+    }
+
+    /// V8.6: ends every session at once, known or not.
+    #[external(v0)]
+    fn revoke_all_session_keys(ref self: ContractState) {
+        _assert_self_call(@self);
+        self.session_key.end_all_sessions();
     }
 
     #[external(v0)]
@@ -1042,10 +1159,9 @@ pub mod ShhhAccount {
     // sessions upgrades land with primary_kind != 0, so the function
     // only succeeds once per account lifetime.
     //
-    // Recovery, session keys, and spending policies in the OLD
-    // substorage layout are preserved but NOT re-wired into V8 by this
-    // bootstrap. Phase 7 adds a second-step migration that lifts
-    // session data into the V8 session-key component.
+    // The legacy sessions sit in the same storage slots V8 reads, so the
+    // bootstrap ends them (V8.6): the owner approves again the ones that
+    // are still wanted. Used outside-execution nonces carry over.
     // ------------------------------------------------------------------
 
     #[external(v0)]
@@ -1098,7 +1214,7 @@ pub mod ShhhAccount {
     ///    (sessions-smart-contract `src/account.cairo:158` —
     ///    `self.account.initializer(public_key)`). The slot survives
     ///    `replace_class_syscall` losslessly (same property V8.x relies
-    ///    on for `oe_nonces`). Without this check, anyone with a fresh
+    ///    on for `SRC9_nonces`). Without this check, anyone with a fresh
     ///    STARK keypair could sign the canonical msg below and seize
     ///    any stranded wallet — the 2026-05-12 V8.4 pre-merge audit's
     ///    Critical finding. The PoC test
@@ -1250,8 +1366,10 @@ pub mod ShhhAccount {
         self.address_salt.write(salt);
         self.owners.initialize_primary(kind, commitment, pubkey_span, label);
         self.verifier_classes.write(kind, stark_verifier_class);
+        self.session_key.end_all_sessions();
         self.src5.register_interface(ISRC9_V2_ID);
         self.src5.register_interface(ISIGNER_ID);
+        self.src5.register_interface(ISRC6_ID);
         // Audit M-2 (V8.3, 2026-05-10): the third owner-mutation entry
         // point — was bypassing per-kind validation. Today benign
         // (kind hardcoded to STARK and `assert(public_key != 0)`
@@ -1323,6 +1441,14 @@ pub mod ShhhAccount {
     // Internal helpers
     // ------------------------------------------------------------------
 
+    /// V8.6: when a key loses its place (removed, rotated, or replaced by
+    /// a recovery), what it left behind goes too: every session and every
+    /// pending governance op. The owners propose again what they still want.
+    fn _end_delegated_power(ref self: ContractState) {
+        self.session_key.end_all_sessions();
+        self.governance.void_pending_ops();
+    }
+
     fn _assert_self_call(self: @ContractState) {
         assert(get_caller_address() == get_contract_address(), 'SHHH: caller != self');
         // Audit M-2 (2026-05-07): refuse self-calls that originate from
@@ -1366,18 +1492,42 @@ pub mod ShhhAccount {
     fn _validate_pubkey_via_verifier(
         ref self: ContractState, kind: felt252, pubkey: Span<felt252>,
     ) {
+        // V8.6: a BLS signature takes over 4,000 felts and this class
+        // accepts MAX_SIGNATURE_FELTS, so a BLS owner could receive funds
+        // and never move them.
+        assert(kind != KIND_BLS12_381, 'SHHH: BLS cannot sign');
+        // V8.6: on secp256k1 and P-256 the key (0, 0) is the point at
+        // infinity. Cairo accepts it and anyone can sign for it
+        // (starkware-libs/cairo#10571), and the verifier classes already
+        // declared let it through. No kind has a real key of zeros. The
+        // first four felts are the point in every secp256 kind; what
+        // follows is not part of it.
+        assert(!_is_zero_key(pubkey), 'M1: key is zero');
         let v_class = self.verifier_classes.read(kind);
         assert(Into::<ClassHash, felt252>::into(v_class) != 0, 'SHHH: verifier missing');
         let dispatcher = ISignerLibraryDispatcher { class_hash: v_class };
-        // V8.3 — raise inside_verifier, dispatch, lower, then check
-        // the result. Identical control flow to the verify path
-        // (single-owner OE at line 469-472 and threshold inner at
-        // 1257-1259) so a panic in dispatcher.validate_pubkey unwinds
-        // the storage write atomically along with the rest of the tx.
+        // V8.3: same steps as `_verify_owner_payload`. A panic in the
+        // verifier reverts the flag with the rest of the transaction.
+        let outer = self.inside_verifier.read();
         self.inside_verifier.write(true);
         let ok = dispatcher.validate_pubkey(pubkey);
-        self.inside_verifier.write(false);
+        self.inside_verifier.write(outer);
         assert(ok, 'M1: invalid pubkey');
+    }
+
+    fn _is_zero_key(pubkey: Span<felt252>) -> bool {
+        let mut point = pubkey;
+        let mut left: u32 = 4;
+        while left > 0 {
+            match point.pop_front() {
+                Option::Some(felt) => { if *felt != 0 {
+                    return false;
+                } },
+                Option::None => { break; },
+            }
+            left -= 1;
+        }
+        true
     }
 
     /// Session-sig validation (SNIPs#163 base blocklist + V8 extension).
@@ -1399,9 +1549,7 @@ pub mod ShhhAccount {
             'SESSION: call not allowed',
         );
 
-        // V8-specific blocklist — reject any call targeting our governance,
-        // recovery, migration, or verifier-class mutators.
-        assert(_v8_blocklist_ok(calls, get_contract_address()), 'SESSION: V8-blocked selector');
+        assert(_no_self_calls(calls, get_contract_address()), 'SESSION: V8-blocked selector');
 
         assert(check_ecdsa_signature(message_hash, session_pubkey, r, s), 'SESSION: bad signature');
 
@@ -1492,35 +1640,14 @@ pub mod ShhhAccount {
         canceler == signer_owner_id
     }
 
-    /// V8-specific admin selectors that sessions must never reach.
-    fn _v8_blocklist_ok(calls: Span<Call>, self_addr: ContractAddress) -> bool {
-        let mut i: u32 = 0;
-        while i < calls.len() {
-            let call = calls.at(i);
+    /// V8.6: a session never calls the wallet itself. Before, a list of
+    /// selectors had to name every administrative function, and one left
+    /// out would have been open to a session whose whitelist named it.
+    fn _no_self_calls(mut calls: Span<Call>, self_addr: ContractAddress) -> bool {
+        while let Option::Some(call) = calls.pop_front() {
             if *call.to == self_addr {
-                let sel = *call.selector;
-                if sel == selector!("propose_add_owner")
-                    || sel == selector!("propose_remove_owner")
-                    || sel == selector!("propose_rotate_owner")
-                    || sel == selector!("propose_set_threshold")
-                    || sel == selector!("propose_add_verifier_class")
-                    || sel == selector!("propose_remove_verifier_class")
-                    || sel == selector!("execute_add_owner")
-                    || sel == selector!("execute_remove_owner")
-                    || sel == selector!("execute_rotate_owner")
-                    || sel == selector!("execute_set_threshold")
-                    || sel == selector!("execute_add_verifier_class")
-                    || sel == selector!("execute_remove_verifier_class")
-                    || sel == selector!("cancel_pending_op")
-                    || sel == selector!("initiate_recovery")
-                    || sel == selector!("cancel_recovery")
-                    || sel == selector!("finalize_recovery")
-                    || sel == selector!("bootstrap_from_sessions")
-                    || sel == selector!("bootstrap_from_sessions_signed") {
-                    return false;
-                }
+                return false;
             }
-            i += 1;
         }
         true
     }
@@ -1545,6 +1672,73 @@ pub mod ShhhAccount {
         out.span()
     }
 
+    /// Verifies a threshold envelope
+    /// `[V2_THRESHOLD, n, env_1_len, env_1..., env_2_len, env_2...]` and
+    /// returns how many owners signed and their weight. Reverts unless that
+    /// weight reaches the wallet's threshold.
+    fn _verify_threshold_envelope(
+        ref self: ContractState, signature: Span<felt252>, message_hash: felt252,
+    ) -> (u32, u32) {
+        let n_felt = *signature.at(1);
+        let n: u32 = n_felt.try_into().expect('THRESH: bad n');
+        assert(n >= 2_u32, 'THRESH: need >= 2 envelopes');
+        assert(n <= self.owners.owner_count(), 'THRESH: n > owner_count');
+
+        let mut cursor: u32 = 2;
+        let mut total_weight: u32 = 0;
+        let mut seen_ids: Array<u32> = array![];
+        let mut i: u32 = 0;
+        while i < n {
+            assert(cursor < signature.len(), 'THRESH: truncated');
+            let env_len: u32 = (*signature.at(cursor)).try_into().expect('THRESH: bad env_len');
+            cursor += 1;
+            assert(env_len >= 2_u32, 'THRESH: inner too short');
+            assert(cursor + env_len <= signature.len(), 'THRESH: env overflow');
+            let sub = _slice_range(signature, cursor, cursor + env_len);
+            let (owner_id, _kind, weight) = _verify_sub_envelope(ref self, sub, message_hash);
+            // Duplicate owner_id rejection.
+            let mut k: u32 = 0;
+            while k < seen_ids.len() {
+                assert(*seen_ids.at(k) != owner_id, 'THRESH: duplicate owner_id');
+                k += 1;
+            }
+            seen_ids.append(owner_id);
+            let w_u32: u32 = weight.into();
+            total_weight += w_u32;
+            cursor += env_len;
+            i += 1;
+        }
+        assert(cursor == signature.len(), 'THRESH: trailing bytes');
+        let thr_u32: u32 = self.owners.threshold_value().into();
+        assert(total_weight >= thr_u32, 'THRESH: below threshold');
+        (n, total_weight)
+    }
+
+    /// Runs the owner's verifier class over `payload`.
+    ///
+    /// Audit M-2 (2026-05-07): `inside_verifier` is raised so a malicious
+    /// verifier class can't recurse into a `_assert_self_call`-gated
+    /// mutator, and restored before the caller looks at the result.
+    fn _verify_owner_payload(
+        ref self: ContractState, owner: OwnerRecord, payload: Span<felt252>, message_hash: felt252,
+    ) -> bool {
+        let verifier_class = self.verifier_classes.read(owner.kind);
+        assert(verifier_class.is_non_zero(), 'SHHH: verifier missing');
+        let pubkey = self.owners.read_pubkey_bytes(owner);
+        let dispatcher = ISignerLibraryDispatcher { class_hash: verifier_class };
+        // Put back, not lowered: a verifier could call `is_valid_signature`
+        // on this account to lower it.
+        let outer = self.inside_verifier.read();
+        self.inside_verifier.write(true);
+        let ok = dispatcher.verify(message_hash, pubkey.span(), payload);
+        self.inside_verifier.write(outer);
+        ok
+    }
+
+    fn _nonce_used(self: @ContractState, nonce: felt252) -> bool {
+        self.SRC9_nonces.read(nonce) || self.oe_nonces.read(nonce)
+    }
+
     /// Verifies one inner envelope shaped `[owner_id, kind_tag, payload...]`
     /// (no version tag — that's handled once by the outer threshold frame).
     /// Reverts on any integrity failure. Returns (owner_id, owner.kind, owner.weight).
@@ -1561,19 +1755,8 @@ pub mod ShhhAccount {
         // a non-revoked GUARDIAN is otherwise indistinguishable from a
         // primary owner and would silently satisfy the threshold.
         assert(owner.role == ROLE_OWNER, 'THRESH: signer not an owner');
-        let kind_tag = *sub.at(1);
-        assert(kind_tag == owner.kind, 'THRESH: kind mismatch');
-        let verifier_class = self.verifier_classes.read(owner.kind);
-        assert(Into::<ClassHash, felt252>::into(verifier_class) != 0, 'THRESH: verifier missing');
-        let pubkey = self.owners.read_pubkey_bytes(owner);
-        let payload = _slice_from(sub, 2);
-        let dispatcher = ISignerLibraryDispatcher { class_hash: verifier_class };
-        // Audit M-2 (2026-05-07): same flag wrapping as the single-owner
-        // path — block re-entry into self-call-gated mutators while a
-        // library_call'd verifier holds the floor.
-        self.inside_verifier.write(true);
-        let ok = dispatcher.verify(message_hash, pubkey.span(), payload);
-        self.inside_verifier.write(false);
+        assert(*sub.at(1) == owner.kind, 'THRESH: kind mismatch');
+        let ok = _verify_owner_payload(ref self, owner, _slice_from(sub, 2), message_hash);
         assert(ok, 'THRESH: inner sig invalid');
         (owner_id, owner.kind, owner.weight)
     }

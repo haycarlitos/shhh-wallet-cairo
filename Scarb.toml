@@ -4,13 +4,13 @@ version = "0.8.0-pre"
 edition = "2024_07"
 
 [dependencies]
-starknet = "2.14.0"
-openzeppelin = { git = "https://github.com/OpenZeppelin/cairo-contracts.git", tag = "v3.0.0" }
-garaga = { git = "https://github.com/keep-starknet-strange/garaga.git", tag = "v1.0.1" }
+starknet = "2.22.0"
+openzeppelin = { git = "https://github.com/OpenZeppelin/cairo-contracts.git", tag = "v4.0.1" }
+garaga = { git = "https://github.com/keep-starknet-strange/garaga.git", tag = "v2.0.0" }
 
 # Pinned to latest stable starknet-foundry (engineering rule 2 in the V8 plan).
 [dev-dependencies]
-snforge_std = { git = "https://github.com/foundry-rs/starknet-foundry.git", tag = "v0.59.0" }
+snforge_std = { git = "https://github.com/foundry-rs/starknet-foundry.git", tag = "v0.65.0" }
 
 [[target.starknet-contract]]
 sierra = true

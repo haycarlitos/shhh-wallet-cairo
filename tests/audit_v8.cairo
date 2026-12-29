@@ -423,5 +423,3 @@ fn test_v8_audit_m2_self_call_outside_verifier_succeeds() {
 // nonce' on the second is the correct covering test and lands
 // alongside the Phase 11 STARK-session-signed fixture.
 // ============================================================
-
-

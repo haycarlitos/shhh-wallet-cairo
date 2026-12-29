@@ -112,6 +112,19 @@ pub mod OwnerSetComponent {
                 );
         }
 
+        /// What `add_owner` requires. A recovery checks it when it starts,
+        /// not only seven days later.
+        fn assert_can_add_owner(
+            self: @ComponentState<TContractState>, pubkey_hash: felt252, role: felt252, weight: u8,
+        ) {
+            assert(
+                role == ROLE_OWNER || role == ROLE_GUARDIAN || role == ROLE_RECOVERY_ONLY,
+                ERR_ROLE_INVALID,
+            );
+            assert(weight > 0_u8, ERR_WEIGHT_ZERO);
+            assert(self.owner_by_hash.read(pubkey_hash) == 0_u32, ERR_DUPLICATE_HASH);
+        }
+
         fn add_owner(
             ref self: ComponentState<TContractState>,
             kind: felt252,
@@ -121,12 +134,7 @@ pub mod OwnerSetComponent {
             weight: u8,
             label: felt252,
         ) -> u32 {
-            assert(
-                role == ROLE_OWNER || role == ROLE_GUARDIAN || role == ROLE_RECOVERY_ONLY,
-                ERR_ROLE_INVALID,
-            );
-            assert(weight > 0_u8, ERR_WEIGHT_ZERO);
-            assert(self.owner_by_hash.read(pubkey_hash) == 0_u32, ERR_DUPLICATE_HASH);
+            self.assert_can_add_owner(pubkey_hash, role, weight);
 
             let slot = self._append_pubkey_bytes(pubkey_bytes);
             let next_id = self.owners_count.read();
@@ -204,6 +212,19 @@ pub mod OwnerSetComponent {
         }
 
         // ---------- read helpers ----------
+
+        /// True if any active owner or guardian signs with `kind`.
+        fn is_kind_in_use(self: @ComponentState<TContractState>, kind: felt252) -> bool {
+            let mut in_use = false;
+            for i in 0..self.owners_count.read() {
+                let r = self.owners.read(i);
+                if !r.revoked && r.kind == kind {
+                    in_use = true;
+                    break;
+                }
+            }
+            in_use
+        }
 
         fn get_owner(self: @ComponentState<TContractState>, owner_id: u32) -> OwnerRecord {
             self.owners.read(owner_id)
