@@ -1,6 +1,6 @@
 # V8.7: what a session approves is checked after it is closed
 
-> **Status**: built and tested on a local copy of mainnet. Not declared yet: it goes to mainnet when the V8.6 suite ends.
+> **Status**: declared on mainnet on 2026-12-31. The first stage of its tests passed; the ones that wait 48 hours and 7 days are pending. V8.5 stays the class for new wallets until they end.
 
 ## 1. Pinned reference
 
@@ -41,6 +41,16 @@ The rules are for sessions. An owner approves whatever they want.
 - Each rule has a test that fails on the V8.6 code, and removing the rule makes a test fail.
 - 17 tests against real mainnet contracts: a wallet of the declared V8.6 class upgrades to this one, V8.4 and V8.5 wallets move, seven tokens are cleared, and a session can't approve a real `.stark` name.
 - `scripts/ts/mainnet-suite.ts` ran its three stages on a local copy of mainnet: 137 checks, 0 failed, 13.8 STRK in fees.
+
+On mainnet, with new wallets:
+
+| What | Date | Result |
+|---|---|---|
+| `ShhhAccount` declared | 2026-12-31 | `0x78211c74c406f528b89c92289576350dac98229e7c4a5e23ffdc7f765b53fe0`, 26.69 STRK |
+| `InPlaceMover` declared | 2026-12-31 | `0x53e1e8ddc3b3103dd6c8bef66fe33e54b8a042ad1f539762ad519845008c8b2`, 0.69 STRK |
+| Stage `now` | 2026-12-31 | 62 of 62, 4.54 STRK |
+| Stage `48h` | from 2027-01-02 06:01 UTC | pending |
+| Stage `9d` | 7 days after `48h` | pending |
 
 ## 6. Not the same as SNIP-41
 

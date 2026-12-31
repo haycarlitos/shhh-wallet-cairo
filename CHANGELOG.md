@@ -2,7 +2,7 @@
 
 What changed in each version of the account. Dates are when the class was declared on mainnet. Hashes and transactions: [`docs/class-hashes.md`](./docs/class-hashes.md).
 
-## V8.7, not declared yet
+## V8.7, 2026-12-31, in testing
 
 [Full record](./docs/v8-7-audit-entry.md).
 
