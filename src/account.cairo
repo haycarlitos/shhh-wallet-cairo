@@ -420,9 +420,7 @@ pub mod ShhhAccount {
 
                 let results = _execute_calls_atomic_span(outside_execution.calls);
                 // V8.6: nothing a session approved stays approved.
-                self
-                    .spending_policy
-                    .clear_session_allowances(session_pubkey, outside_execution.calls);
+                self.spending_policy.clear_session_allowances(outside_execution.calls);
                 self
                     .emit(
                         OutsideExecutionExecuted {

@@ -1,12 +1,12 @@
 /**
- * V8.6 suite on a real network, or on a local devnet forked from mainnet.
+ * Suite of the current class (V8.7) on a real network, or on a local devnet forked from mainnet.
  *
  *   STATE=/path/outside/the/repo.json STARKNET_RPC=... \
  *   RELAYER_ADDRESS=0x... RELAYER_PK=0x... \
- *   npx tsx mainnet-suite-v8-6.ts <now|48h|9d|report> --submit
+ *   npx tsx mainnet-suite.ts <now|48h|9d|report> --submit
  *
  *   now   deploy the wallets, use them, and start everything that waits
- *   48h   finish the upgrade, both in-place moves, the threshold and the guardian
+ *   48h   finish the upgrades, both in-place moves, the threshold and the guardian
  *   9d    finalize the recovery: 48h for the guardian and 7 days of its own
  *
  * What must be refused is simulated with a read: it costs nothing.
@@ -36,8 +36,10 @@ const env = (k: string): string => {
 const STAGE = process.argv[2];
 if (!process.argv.includes('--submit')) throw new Error('this sends transactions: add --submit');
 
+const V8_7 = '0x079d20029c70e7d44e7a382528c4e8cf006b529631a0fa40140425860f7a8154';
+/** Has its own upgrade function: it doesn't need the mover. */
 const V8_6 = '0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606';
-const MOVER = '0x0534f7aaa3c979aedbe611cb9e37d4c745bcd6cd110035e3ba44ea187b61b3af';
+const MOVER = '0x050155310abb739b8197a6be3ca21f230a8e3a223cd0fe016afd9496c7b2af5f';
 const V8_5 = '0x067828c8b82ac723b4adb141f9aa8975e296d8c11179d22bb8d7203b32abd96a';
 const V8_4 = '0x075dfb396145926bffa6beb659897f46cc082a50b211d80871cff7f1038fa58a';
 const VERIFIER: Record<string, string> = {
@@ -48,6 +50,8 @@ const VERIFIER: Record<string, string> = {
 };
 const STRK = '0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d';
 const USDC = '0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb';
+/** `.stark` names: an ERC-721 on mainnet that anyone can mint. */
+const NAMES = '0x05dbdedc203e92749e2e746e2d40a768d966bd243df04a6b712e222bc040a9af';
 const UDC = '0x041a78e741e5af2fec34b695679bc6891742439f7afb8484ecd7766661ad02bf';
 const UNIT = 10n ** 15n; // 0.001 STRK
 
@@ -279,7 +283,7 @@ const { w, keys, ops } = st;
 /** Arguments of an owner, as propose and execute take them. */
 const plain = (pk: string, label = 'second') =>
   [text('STARK'), '0x1', pub(pk), text('OWNER'), '0x1', text(label)];
-const MOVE = [text('MOVE_V8_6'), '0x1', V8_6, text('RECOVERY_ONLY'), '0x1', text('move')];
+const MOVE = [text('MOVE_V8_7'), '0x1', V8_7, text('RECOVERY_ONLY'), '0x1', text('move')];
 const members = async (): Promise<string[][]> => [
   [text('WEBAUTHN_P256'), '0x4', ...(await pubkey('WEBAUTHN_P256', keys.mpasskey)), text('OWNER'), '0x1', text('passkey')],
   [text('EIP191_SECP256K1'), '0x4', ...(await pubkey('EIP191_SECP256K1', keys.mmetamask)), text('OWNER'), '0x1', text('metamask')],
@@ -288,10 +292,10 @@ const members = async (): Promise<string[][]> => [
 
 async function stageNow() {
   const plan: Array<[string, string, string]> = [
-    ['daily', V8_6, 'STARK'], ['recovery', V8_6, 'STARK'], ['phantom', V8_6, 'ED25519'],
-    ['metamask', V8_6, 'EIP191_SECP256K1'], ['passkey', V8_6, 'WEBAUTHN_P256'],
+    ['daily', V8_7, 'STARK'], ['recovery', V8_7, 'STARK'], ['phantom', V8_7, 'ED25519'],
+    ['metamask', V8_7, 'EIP191_SECP256K1'], ['passkey', V8_7, 'WEBAUTHN_P256'],
     ['old85', V8_5, 'STARK'], ['old84', V8_4, 'STARK'],
-    ['multi', V8_6, 'STARK'], ['old84multi', V8_4, 'STARK'],
+    ['multi', V8_7, 'STARK'], ['old84multi', V8_4, 'STARK'], ['old86', V8_6, 'STARK'],
   ];
   const calls: Call[] = [];
   for (const [name, cls, kind] of plan) {
@@ -306,7 +310,7 @@ async function stageNow() {
     calls.push(c(STRK, 'transfer', address, ...u256(10n * UNIT)));
   }
   for (const k of ['s1', 's2', 'second', 'guardian', 'rescued', 'old85s', 'old84s', 'old85g', 'old84g',
-    'mpasskey', 'mmetamask', 'mguardian', 'msession', 'old84second']) {
+    'mpasskey', 'mmetamask', 'mguardian', 'msession', 'old84second', 'nfts', 'old86s']) {
     keys[k] ??= newKey();
   }
   save();
@@ -316,7 +320,7 @@ async function stageNow() {
   }
   const zero = [text('EIP191_SECP256K1'), VERIFIER.EIP191_SECP256K1, '0x4', '0x0', '0x0', '0x0', '0x0', '0x0'];
   await refused('a wallet with a key of zeros',
-    [c(UDC, 'deployContract', V8_6, '0x1', '0x0', hex(zero.length), ...zero)], 'M1: key is zero');
+    [c(UDC, 'deployContract', V8_7, '0x1', '0x0', hex(zero.length), ...zero)], 'M1: key is zero');
 
   // Every kind of owner moves money and signs for the wallet.
   const pay = c(STRK, 'transfer', relayer.address, ...u256(UNIT));
@@ -356,8 +360,27 @@ async function stageNow() {
   await send('owner revokes the session', [await outside(A, own, [c(A, 'revoke_session_key', pub(keys.s1))])]);
   await refused('a revoked session', [await outside(A, s1, [approve(1n)])], 'SESSION: ');
 
+  // A session without limits, allowed to approve, on an NFT the wallet owns.
+  keys.name ??= String(BigInt('0x' + randomBytes(5).toString('hex')) + 1n);
+  save();
+  const operators = ['set_approval_for_all', 'setApprovalForAll', 'set_operator', 'setOperator'];
+  await send('owner mints an NFT and adds a session', [await outside(A, own, [
+    c(NAMES, 'mint', hex(keys.name)),
+    c(A, 'add_or_update_session_key', pub(keys.nfts), hex(FOREVER), hex(100), '0x5',
+      ...['approve', ...operators].map(sel)),
+  ])]);
+  const nfts = session(keys.nfts, FOREVER);
+  const give = c(NAMES, 'approve', SPENDER, ...u256(BigInt(keys.name)));
+  await refused('a session approving an NFT', [await outside(A, nfts, [give])], 'Spending: allowance unreadable');
+  for (const f of operators) {
+    await refused(`a session calling ${f}`, [await outside(A, nfts, [c(NAMES, f, SPENDER, '0x1')])],
+      'Spending: operator refused');
+  }
+  await send('owner approves the NFT', [await outside(A, own, [give])]);
+  check(await num(NAMES, 'get_approved', u256(BigInt(keys.name))) === BigInt(SPENDER), 'the owner can approve an NFT');
+
   // What waits. A second session stays open to see it end with the upgrade.
-  const up = c(A, 'propose_upgrade', '0x0', V8_6, '0x0');
+  const up = c(A, 'propose_upgrade', '0x0', V8_7, '0x0');
   await refused('a stranger proposing an upgrade', [up], 'SHHH: caller != self');
   let tx = await send('daily: propose', [await outside(A, own, [
     ...addSession(A, keys.s2, 5n * UNIT, 'propose_upgrade'),
@@ -369,7 +392,15 @@ async function stageNow() {
   await refused('a session calling the wallet, even with the function in its list',
     [await outside(A, session(keys.s2, FOREVER), [c(A, 'propose_upgrade', '0x0', V8_5, '0x0')])],
     'SESSION: V8-blocked selector');
-  await refused('upgrading before 48 hours', [c(A, 'execute_upgrade', ops.upgrade, V8_6, '0x0')], 'OP: ');
+  await refused('upgrading before 48 hours', [c(A, 'execute_upgrade', ops.upgrade, V8_7, '0x0')], 'OP: ');
+
+  // A V8.6 wallet moves with its own upgrade function.
+  const V = w.old86.address;
+  tx = await send('old86: propose the upgrade', [await outside(V, owner(w.old86), [
+    ...addSession(V, keys.old86s, 5n * UNIT), c(V, 'propose_upgrade', '0x0', V8_7, '0x0'),
+  ])]);
+  [ops.old86] = await proposed(tx, V);
+  await refused('old86 moving before 48 hours', [c(V, 'execute_upgrade', ops.old86, V8_7, '0x0')], 'OP: ');
 
   const R = w.recovery.address;
   tx = await send('recovery: propose a guardian', [await outside(R, owner(w.recovery), [
@@ -387,12 +418,12 @@ async function stageNow() {
   ])]);
   [ops.mv1, ops.mv2, ops.m1, ops.m2, ops.m3, ops.mt] = await proposed(tx, M);
 
-  // A V8.4 wallet with two signatures, the case V8.5 fixed, that moves to V8.6.
+  // A V8.4 wallet with two signatures, the case V8.5 fixed, that moves to this class.
   const Q = w.old84multi.address;
   tx = await send('old multisig: propose', [await outside(Q, owner(w.old84multi), [
     c(Q, 'propose_add_owner', '0x0', ...plain(keys.old84second)),
     c(Q, 'propose_set_threshold', '0x0', '0x2'),
-    c(Q, 'propose_add_verifier_class', '0x0', text('MOVE_V8_6'), MOVER),
+    c(Q, 'propose_add_verifier_class', '0x0', text('MOVE_V8_7'), MOVER),
     c(Q, 'propose_add_owner', '0x0', ...MOVE),
   ])]);
   [ops.q1, ops.qt, ops.qv, ops.qm] = await proposed(tx, Q);
@@ -405,15 +436,15 @@ async function stageNow() {
     tx = await send(`${o}: propose the move`, [await outside(a, owner(w[o]), [
       ...addSession(a, keys[`${o}s`], 5n * UNIT),
       c(a, 'propose_add_owner', '0x0', text('STARK'), '0x1', pub(keys[`${o}g`]), text('GUARDIAN'), '0x1', text('guardian')),
-      c(a, 'propose_add_verifier_class', '0x0', text('MOVE_V8_6'), MOVER),
-      c(a, 'propose_add_owner', '0x0', text('MOVE_V8_6'), '0x1', V8_6, text('RECOVERY_ONLY'), '0x1', text('move')),
+      c(a, 'propose_add_verifier_class', '0x0', text('MOVE_V8_7'), MOVER),
+      c(a, 'propose_add_owner', '0x0', text('MOVE_V8_7'), '0x1', V8_7, text('RECOVERY_ONLY'), '0x1', text('move')),
       c(a, 'propose_set_threshold', '0x0', '0x1'),
     ], keys[`${o}nonce`])]);
     [ops[`${o}g`], ops[`${o}v`], ops[`${o}m`], ops[`${o}t`]] = await proposed(tx, a);
     await send(`${o}: session approves`, [await outside(a, session(keys[`${o}s`], FOREVER), [approve(2n * UNIT)])]);
     check(await allowance(STRK, a, SPENDER) === 2n * UNIT, `${o} leaves the allowance open, as reported`);
     await refused(`${o} moving before 48 hours`,
-      [c(a, 'execute_add_verifier_class', ops[`${o}v`], text('MOVE_V8_6'), MOVER)], 'OP: ');
+      [c(a, 'execute_add_verifier_class', ops[`${o}v`], text('MOVE_V8_7'), MOVER)], 'OP: ');
   }
   save();
 }
@@ -476,10 +507,10 @@ async function oldMultisig(pay: Call) {
   }
   const bal = await before('old multisig: move', Q);
   await send('old multisig: move', [
-    c(Q, 'execute_add_verifier_class', ops.qv, text('MOVE_V8_6'), MOVER),
+    c(Q, 'execute_add_verifier_class', ops.qv, text('MOVE_V8_7'), MOVER),
     c(Q, 'execute_add_owner', ops.qm, ...MOVE),
   ]);
-  check(BigInt(await provider.getClassHashAt(Q)) === BigInt(V8_6), 'old multisig: is V8.6 at the same address');
+  check(BigInt(await provider.getClassHashAt(Q)) === BigInt(V8_7), 'old multisig: is V8.7 at the same address');
   await refused('old multisig: one owner alone after the move', [await outside(Q, one, [pay])], 'SHHH: below threshold');
   await send('old multisig: two owners pay', [await outside(Q, both(one, two), [pay])]);
   check(await num(STRK, 'balance_of', [Q]) === bal - UNIT, 'old multisig: two owners paid');
@@ -490,7 +521,7 @@ async function stage48h() {
   await send('daily: second owner, threshold, upgrade', [
     c(A, 'execute_add_owner', ops.second, text('STARK'), '0x1', pub(keys.second), text('OWNER'), '0x1', text('second')),
     c(A, 'execute_set_threshold', ops.threshold, '0x2'),
-    c(A, 'execute_upgrade', ops.upgrade, V8_6, '0x0'),
+    c(A, 'execute_upgrade', ops.upgrade, V8_7, '0x0'),
   ]);
   const pay = c(STRK, 'transfer', relayer.address, ...u256(UNIT));
   const [one, two] = [owner(w.daily), stark(1, keys.second)];
@@ -507,14 +538,14 @@ async function stage48h() {
     const bal = await before(`${o}: move`, a);
     await send(`${o}: move`, [
       c(a, 'execute_add_owner', ops[`${o}g`], text('STARK'), '0x1', pub(keys[`${o}g`]), text('GUARDIAN'), '0x1', text('guardian')),
-      c(a, 'execute_add_verifier_class', ops[`${o}v`], text('MOVE_V8_6'), MOVER),
-      c(a, 'execute_add_owner', ops[`${o}m`], text('MOVE_V8_6'), '0x1', V8_6, text('RECOVERY_ONLY'), '0x1', text('move')),
+      c(a, 'execute_add_verifier_class', ops[`${o}v`], text('MOVE_V8_7'), MOVER),
+      c(a, 'execute_add_owner', ops[`${o}m`], text('MOVE_V8_7'), '0x1', V8_7, text('RECOVERY_ONLY'), '0x1', text('move')),
     ]);
-    check(BigInt(await provider.getClassHashAt(a)) === BigInt(V8_6), `${o} is V8.6 at the same address`);
+    check(BigInt(await provider.getClassHashAt(a)) === BigInt(V8_7), `${o} is V8.7 at the same address`);
     if (!st.done[`${o}: owner pays and closes the allowance`]) {
       check(await num(STRK, 'balance_of', [a]) === bal, `${o} keeps its balance`);
     }
-    check(await num(a, 'get_verifier_class', [text('MOVE_V8_6')]) === 0n, `${o} no longer has the mover`);
+    check(await num(a, 'get_verifier_class', [text('MOVE_V8_7')]) === 0n, `${o} no longer has the mover`);
     await refused(`${o} old session`, [await outside(a, session(keys[`${o}s`], FOREVER), [pay])], 'SESSION: ');
     await refused(`${o} old proposal`, [c(a, 'execute_set_threshold', ops[`${o}t`], '0x1')], 'OP: voided by owner change');
     await refused(`${o} used nonce`, [await outside(a, owner(w[o]), [pay], keys[`${o}nonce`])], 'SRC9: duplicate nonce');
@@ -526,6 +557,14 @@ async function stage48h() {
     check(await allowance(STRK, a, SPENDER) === 0n, `${o} closes the old allowance`);
     check(await signs(a, H, await owner(w[o])(H)) === VALID, `${o} signs for the wallet`);
   }
+
+  const V = w.old86.address;
+  const had = await before('old86: owner pays', V);
+  await send('old86: upgrade', [c(V, 'execute_upgrade', ops.old86, V8_7, '0x0')]);
+  check(BigInt(await provider.getClassHashAt(V)) === BigInt(V8_7), 'old86 is V8.7 at the same address');
+  await refused('old86 old session', [await outside(V, session(keys.old86s, FOREVER), [pay])], 'SESSION: ');
+  await send('old86: owner pays', [await outside(V, owner(w.old86), [pay])]);
+  check(await num(STRK, 'balance_of', [V]) === had - UNIT, 'old86 pays after the upgrade');
 
   await multisig(pay);
   await oldMultisig(pay);

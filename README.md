@@ -14,9 +14,10 @@ A Starknet smart wallet that its owner controls with the key they already have: 
 | Class | Use it for | Class hash |
 |---|---|---|
 | **V8.5** | New wallets, today | `0x067828c8b82ac723b4adb141f9aa8975e296d8c11179d22bb8d7203b32abd96a` |
-| **V8.6** | In testing on mainnet. It will replace V8.5 | `0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606` |
+| **V8.6** | In testing on mainnet | `0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606` |
+| **V8.7** | In testing on mainnet. V8.6 with stricter session approvals | `0x079d20029c70e7d44e7a382528c4e8cf006b529631a0fa40140425860f7a8154` |
 
-V8.6 passed the first stage of its mainnet tests, 51 of 51. The stages that wait 48 hours and 7 days are running. It fixes problems with sessions and recovery that V8.5 has: if you use V8.5, read [what to do until a wallet moves](./docs/v8-6-audit-entry.md#moving-a-v84-or-v85-wallet). V8.4 and V8.5 wallets can move to V8.6 and keep their address.
+V8.6 passed the first two stages of its mainnet tests, 118 of 118; the last one ends on 2027-01-07. V8.7 passed its first stage, 62 of 62. V8.6 fixes problems with sessions and recovery that V8.5 has: if you use V8.5, read [what to do until a wallet moves](./docs/v8-6-audit-entry.md#moving-a-v84-or-v85-wallet). V8.4 and V8.5 wallets can move to V8.6 and keep their address.
 
 Every class, with its verifiers, transactions and how to rebuild it: [`docs/class-hashes.md`](./docs/class-hashes.md). What changed in each version: [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -73,8 +74,8 @@ Scarb 2.22.0 and Starknet Foundry 0.65.0.
 
 ```bash
 scarb build
-snforge test                                   # 378 pass; 15 need a node:
-snforge test fork_v8_6 --include-ignored
+snforge test                                   # 387 pass; 17 need a node:
+snforge test fork_ --include-ignored
 bash scripts/mutation-test.sh                  # removes each guard: a test must fail
 ```
 

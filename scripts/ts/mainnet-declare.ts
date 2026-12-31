@@ -1,8 +1,8 @@
 /**
- * Declares ShhhAccount V8.6 and InPlaceMover, in that order.
+ * Declares ShhhAccount V8.7 and InPlaceMover, in that order.
  *
  *   STARKNET_RPC=... RELAYER_ADDRESS=0x... RELAYER_PK=0x... MAX_STRK=50 \
- *   npx tsx mainnet-declare-v8-6.ts [--submit]
+ *   npx tsx mainnet-declare.ts [--submit]
  *
  * Run `scarb build` first. Without --submit it only checks the hashes and
  * prints the estimate. It stops if a hash isn't the published one or if the
@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs';
 import { Account, RpcProvider, hash, json } from 'starknet';
 
 const CLASSES: Array<[string, string]> = [
-  ['ShhhAccount', '0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606'],
-  ['InPlaceMover', '0x0534f7aaa3c979aedbe611cb9e37d4c745bcd6cd110035e3ba44ea187b61b3af'],
+  ['ShhhAccount', '0x079d20029c70e7d44e7a382528c4e8cf006b529631a0fa40140425860f7a8154'],
+  ['InPlaceMover', '0x050155310abb739b8197a6be3ca21f230a8e3a223cd0fe016afd9496c7b2af5f'],
 ];
 const SUBMIT = process.argv.includes('--submit');
 const dir = process.env.TARGET ?? new URL('../../target/dev/', import.meta.url).pathname;

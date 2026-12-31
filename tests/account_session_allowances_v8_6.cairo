@@ -201,6 +201,17 @@ fn test_v8_6_every_grant_of_a_batch_is_cleared() {
     assert!(token_at(other).allowance(account, addr(SPENDER)) == 0);
 }
 
+/// 2^128 has nothing in its low half.
+#[test]
+fn test_v8_7_allowance_only_in_the_high_half_is_cleared() {
+    let (account, token, _) = setup(false);
+    let huge = Call {
+        to: token, selector: selector!("approve"), calldata: array![SPENDER, 0, 1].span(),
+    };
+    run(account, array![huge], 'huge');
+    assert!(token_at(token).allowance(account, addr(SPENDER)) == 0);
+}
+
 /// The owner's own approvals to other spenders are not touched.
 #[test]
 fn test_v8_6_owner_allowance_to_another_spender_stays() {
@@ -212,22 +223,144 @@ fn test_v8_6_owner_allowance_to_another_spender_stays() {
     assert!(token_at(token).allowance(account, addr(0xC0FFEE)) == 700);
 }
 
-/// `approve` on an NFT takes a token id: no second call may reach it.
-#[test]
-fn test_v8_6_nft_approve_is_left_alone() {
-    let (account, _, _) = setup(false);
+fn nft() -> ContractAddress {
     let (nft, _) = declare("ApproveOnlyNft").unwrap().contract_class().deploy(@array![]).unwrap();
-    run(account, array![grant(nft, selector!("approve"), SPENDER, 7)], 'nft');
-    assert!(IApproveOnlyDispatcher { contract_address: nft }.approve_calls() == 1);
+    nft
+}
+
+/// `approve` on an NFT gives away a token id, and nothing here could take it
+/// back afterwards. V8.6 let it through.
+#[test]
+#[should_panic(expected: 'Spending: allowance unreadable')]
+fn test_v8_7_nft_approve_is_refused() {
+    let (account, _, _) = setup(false);
+    run(account, array![grant(nft(), selector!("approve"), SPENDER, 7)], 'nft');
 }
 
 #[test]
 #[should_panic(expected: 'Spending: allowance unreadable')]
 fn test_v8_6_policy_on_a_contract_without_allowance_reverts() {
     let (account, _, session) = setup(false);
-    let (nft, _) = declare("ApproveOnlyNft").unwrap().contract_class().deploy(@array![]).unwrap();
+    let nft = nft();
     limit(account, session, nft);
     run(account, array![grant(nft, selector!("approve"), SPENDER, 7)], 'nft');
+}
+
+fn stubborn(short_answer: felt252) -> ContractAddress {
+    let (token, _) = declare("StubbornErc20")
+        .unwrap()
+        .contract_class()
+        .deploy(@array![short_answer])
+        .unwrap();
+    token
+}
+
+/// A token may answer `false` instead of failing.
+#[test]
+#[should_panic(expected: 'Spending: allowance not cleared')]
+fn test_v8_7_token_that_keeps_the_allowance_reverts() {
+    let (account, _, _) = setup(false);
+    run(account, array![grant(stubborn(0), selector!("approve"), SPENDER, 7)], 'keep');
+}
+
+/// One felt is not a u256: it can't be read as "nothing left".
+#[test]
+#[should_panic(expected: 'Spending: allowance unreadable')]
+fn test_v8_7_allowance_that_is_not_an_amount_reverts() {
+    let (account, _, _) = setup(false);
+    run(account, array![grant(stubborn(1), selector!("approve"), SPENDER, 7)], 'short');
+}
+
+#[test]
+#[should_panic(expected: 'Spending: no spender')]
+fn test_v8_7_grant_without_a_spender_reverts() {
+    let (account, _, _) = setup(false);
+    let empty = Call {
+        to: permissive(), selector: selector!("approve"), calldata: array![].span(),
+    };
+    run(account, array![empty], 'empty');
+}
+
+/// Its functions succeed, so only the account can refuse the call.
+#[starknet::contract]
+mod Permissive {
+    use starknet::ContractAddress;
+    #[storage]
+    struct Storage {}
+    #[external(v0)]
+    fn approve(ref self: ContractState) {}
+    #[external(v0)]
+    fn set_approval_for_all(ref self: ContractState, operator: ContractAddress, approved: bool) {}
+    #[external(v0)]
+    fn setApprovalForAll(ref self: ContractState, operator: ContractAddress, approved: bool) {}
+    #[external(v0)]
+    fn set_operator(ref self: ContractState, spender: ContractAddress, approved: bool) {}
+    #[external(v0)]
+    fn setOperator(ref self: ContractState, spender: ContractAddress, approved: bool) {}
+}
+fn permissive() -> ContractAddress {
+    let (a, _) = declare("Permissive").unwrap().contract_class().deploy(@array![]).unwrap();
+    a
+}
+
+/// Gives a whole collection to an operator, for good. Refused also when the
+/// owner put it in the session's list.
+fn operator(selector: felt252) {
+    let (account, _, session) = setup(false);
+    as_account(account);
+    IAdminDispatcher { contract_address: account }
+        .add_or_update_session_key(session, VALID_UNTIL, 100, array![selector]);
+    stop_cheat_caller_address(account);
+    let all = Call { to: permissive(), selector, calldata: array![SPENDER, 1].span() };
+    run(account, array![all], 'all');
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_operator_approval_is_refused() {
+    operator(selector!("set_approval_for_all"));
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_operator_approval_camel_is_refused() {
+    operator(selector!("setApprovalForAll"));
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_erc6909_operator_is_refused() {
+    operator(selector!("set_operator"));
+}
+
+#[test]
+#[should_panic(expected: 'Spending: operator refused')]
+fn test_v8_7_erc6909_operator_camel_is_refused() {
+    operator(selector!("setOperator"));
+}
+
+/// The new rules are for sessions. The owner still approves an NFT.
+#[test]
+fn test_v8_7_owner_approves_an_nft() {
+    let owner = super::v8_6_common::kp(1111);
+    let account = super::v8_6_common::deploy(owner);
+    let nft = nft();
+    super::v8_6_common::run_owner(
+        account,
+        super::v8_6_common::T0,
+        1,
+        0,
+        owner,
+        array![
+            grant(nft, selector!("approve"), SPENDER, 7),
+            Call {
+                to: permissive(),
+                selector: selector!("set_approval_for_all"),
+                calldata: array![SPENDER, 1].span(),
+            },
+        ],
+    );
+    assert!(IApproveOnlyDispatcher { contract_address: nft }.approve_calls() == 1);
 }
 
 fn pull_from_self(account: ContractAddress, token: ContractAddress, selector: felt252) -> Call {

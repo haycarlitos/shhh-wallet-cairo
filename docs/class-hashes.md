@@ -13,7 +13,14 @@ V8 launched 2026-04-28 with six classes. As of 2026-10-14 there are
 | `ShhhAccount` V8.6 | `0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606` | `0x5e28d16a86274a34f95337085912114bd6360db0daaccf28d918f554cc8ec77` | 40.13 STRK |
 | `InPlaceMover` | `0x0534f7aaa3c979aedbe611cb9e37d4c745bcd6cd110035e3ba44ea187b61b3af` | `0x1d2480cc96100365376718e7177988e1aa6f9ebe7e2c5c74723b498fe5eff03` | 1.04 STRK |
 
-V8.5 stays the class for new wallets until the V8.6 mainnet suite ends. The rest of this page is about V8.5 and older.
+**V8.7 (2026-12-31), in testing.** Same toolchain:
+
+| Class | Hash | Declare tx | Fee |
+|---|---|---|---|
+| `ShhhAccount` V8.7 | `0x079d20029c70e7d44e7a382528c4e8cf006b529631a0fa40140425860f7a8154` | `0x78211c74c406f528b89c92289576350dac98229e7c4a5e23ffdc7f765b53fe0` | 26.69 STRK |
+| `InPlaceMover` | `0x050155310abb739b8197a6be3ca21f230a8e3a223cd0fe016afd9496c7b2af5f` | `0x53e1e8ddc3b3103dd6c8bef66fe33e54b8a042ad1f539762ad519845008c8b2` | 0.69 STRK |
+
+V8.5 stays the class for new wallets until these mainnet suites end. The rest of this page is about V8.5 and older.
 
 Hashes are deterministic functions of the compiled Sierra, so the
 values in the tables below were known and published before declare

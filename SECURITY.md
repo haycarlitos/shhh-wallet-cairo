@@ -18,6 +18,7 @@ Declared classes can't be changed. A fix is always a new class, and wallets have
 
 | Version | State |
 |---|---|
+| V8.7 | In testing on mainnet. Gets fixes |
 | V8.6 | In testing on mainnet. Gets fixes |
 | V8.5 | For new wallets until V8.6 finishes its tests. [What to do until a wallet moves](./docs/v8-6-audit-entry.md#moving-a-v84-or-v85-wallet) |
 | V8.4 | Deprecated. Keep the threshold at 1. Can move to V8.6 and keep the address |

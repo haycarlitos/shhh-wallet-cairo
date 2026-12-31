@@ -1,11 +1,12 @@
-//! V8.6 against mainnet's own classes and tokens. Reads a public node and
+//! This class against mainnet's own classes and tokens. Reads a public node and
 //! executes locally: nothing is sent, and the new class never leaves the
 //! machine. Skipped by default because it needs the network:
 //!
-//!   snforge test fork_v8_6 --include-ignored
+//!   snforge test fork_ --include-ignored
 
 use core::poseidon::poseidon_hash_span;
 use shhh_wallet::account::ShhhAccount::ISRC6_ID;
+use shhh_wallet::governance::pending_ops::OP_UPGRADE;
 use shhh_wallet::migration::KIND_MOVE;
 use shhh_wallet::outside_execution::{ISRC9_V2Dispatcher, ISRC9_V2DispatcherTrait};
 use shhh_wallet::signer::interface::{ISignerDispatcherTrait, ISignerLibraryDispatcher};
@@ -36,6 +37,10 @@ const V8_4: felt252 = 0x075dfb396145926bffa6beb659897f46cc082a50b211d80871cff7f1
 const V8_5: felt252 = 0x067828c8b82ac723b4adb141f9aa8975e296d8c11179d22bb8d7203b32abd96a;
 /// The `StarkVerifier` every mainnet wallet uses.
 const STARK_VERIFIER: felt252 = 0x00d09209b2da9d49fc805ba26380ba4ce25aa641116c10eb178e1051a71dbf68;
+/// Declared on mainnet on 2026-12-29.
+const V8_6: felt252 = 0x048bf44a11a18aaa32f9d0ea54af1004215b35063d03964f4856dce7c0302606;
+/// The `.stark` names, an ERC-721 anyone can mint.
+const STARKNET_ID: felt252 = 0x05dbdedc203e92749e2e746e2d40a768d966bd243df04a6b712e222bc040a9af;
 const STRK: felt252 = 0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d;
 
 #[starknet::interface]
@@ -169,6 +174,89 @@ fn fork_v8_6_mainnet_v8_5_wallet_moves_in_place() {
 #[fork(url: "https://api.zan.top/public/starknet-mainnet/rpc/v0_10", block_number: 20245268)]
 fn fork_v8_6_mainnet_v8_4_wallet_moves_in_place() {
     moves_in_place(V8_4);
+}
+
+#[starknet::interface]
+trait INames<T> {
+    fn get_approved(self: @T, token_id: u256) -> ContractAddress;
+}
+
+/// A V8.6 wallet with a session that approved an NFT, moved to this class
+/// with V8.6's own upgrade.
+fn from_v8_6() -> (ContractAddress, u64) {
+    let (owner, session) = (kp(1111), kp(2222));
+    start_cheat_chain_id_global('SN_MAIN');
+    let t0 = get_block_timestamp();
+    start_cheat_block_timestamp_global(t0);
+    let (a, _) = deploy_syscall(
+        V8_6.try_into().unwrap(),
+        3,
+        array!['STARK', STARK_VERIFIER, 1, owner.public_key, 'p'].span(),
+        false,
+    )
+        .unwrap_syscall();
+    set_balance(a, 1000, Token::STRK);
+    let s = as_self(a);
+    s.add_or_update_session_key(session.public_key, 0xffffffff, 100, array![]);
+    acc(a);
+    let new = class_of("ShhhAccount");
+    let mint = Call {
+        to: addr(STARKNET_ID), selector: selector!("mint"), calldata: array![NAME].span(),
+    };
+    let propose = Call {
+        to: a, selector: selector!("propose_upgrade"), calldata: array![0, new.into(), 0].span(),
+    };
+    run_owner(a, t0, 7, 0, owner, array![mint, propose]);
+    run_session(a, t0, 8, session, approve_name());
+    let approved = INamesDispatcher { contract_address: addr(STARKNET_ID) }
+        .get_approved(NAME.into());
+    assert!(approved == addr(0xbad), "V8.6 leaves the NFT approved");
+
+    let payload = poseidon_hash_span(
+        array![new.into(), poseidon_hash_span(array![].span())].span(),
+    );
+    let op = poseidon_hash_span(array![OP_UPGRADE, payload, 0, t0.into(), 0].span());
+    let now = t0 + 2 * DAY;
+    start_cheat_block_timestamp_global(now);
+    IAccDispatcher { contract_address: a }.execute_upgrade(op, new, array![]);
+    assert!(get_class_hash(a) == new, "not moved");
+    (a, now)
+}
+const NAME: felt252 = 987654321012;
+fn approve_name() -> Call {
+    Call {
+        to: addr(STARKNET_ID),
+        selector: selector!("approve"),
+        calldata: array![0xbad, NAME, 0].span(),
+    }
+}
+
+#[test]
+#[ignore]
+#[fork(url: "https://api.zan.top/public/starknet-mainnet/rpc/v0_10", block_number: 20270859)]
+fn fork_v8_7_mainnet_v8_6_wallet_upgrades() {
+    let (owner, session) = (kp(1111), kp(2222));
+    let (a, now) = from_v8_6();
+    run_owner(a, now, 10, 0, owner, array![send_strk(9)]);
+    assert!(erc20(STRK).balanceOf(a) == 991);
+    let oe = ISRC9_V2Dispatcher { contract_address: a };
+    assert!(!oe.is_valid_outside_execution_nonce(7), "old nonce free again");
+    assert!(!oe.is_valid_outside_execution_nonce(8), "old nonce free again");
+    assert!(acc(a).get_session_data(session.public_key).valid_until == 0, "session alive");
+    assert!(acc(a).is_valid_signature(5, envelope(5, 0, owner)) == VALIDATED);
+}
+
+/// The same call that V8.6 let through.
+#[test]
+#[ignore]
+#[should_panic(expected: 'Spending: allowance unreadable')]
+#[fork(url: "https://api.zan.top/public/starknet-mainnet/rpc/v0_10", block_number: 20270859)]
+fn fork_v8_7_session_cannot_approve_a_real_nft() {
+    let (a, now) = from_v8_6();
+    let s = as_self(a);
+    s.add_or_update_session_key(kp(2222).public_key, 0xffffffff, 100, array![]);
+    acc(a);
+    run_session(a, now, 11, kp(2222), approve_name());
 }
 
 /// A session with a limit approves a spender on a real token. Afterwards the

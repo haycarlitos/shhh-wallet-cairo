@@ -313,13 +313,13 @@ fn test_v8_6_meta_transaction_cannot_propose_an_upgrade() {
 
 /// The mover carries this hash. It is the one `scarb build` gives.
 #[test]
-fn test_v8_6_mover_points_at_this_account() {
+fn test_mover_points_at_this_account() {
     let class: felt252 = class_of("ShhhAccount").into();
     println!("ShhhAccount {:x}", class);
-    assert!(shhh_wallet::migration::SHHH_ACCOUNT_V8_6 == class);
+    assert!(shhh_wallet::migration::SHHH_ACCOUNT == class);
 }
 
-// ---- the mover does nothing on V8.6 ----
+// ---- the mover does nothing after the move ----
 
 /// Even if it stayed registered.
 #[test]
