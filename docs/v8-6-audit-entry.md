@@ -1,6 +1,6 @@
 # V8.6: nothing left behind, a wallet that signs, and a way to change class
 
-> **Status**: declared on mainnet on 2026-12-29. Every test so far has passed; the ones that wait 48 hours and 7 days are running. V8.5 stays the class for new deploys until the suite in section 5 ends. V8.4 and V8.5 wallets can move to it and keep their address: see section 5.
+> **Status**: declared on mainnet on 2026-12-29. The first two stages of its mainnet tests passed, 118 of 118 checks; the last one waits 7 days and ends on 2027-01-07. V8.5 stays the class for new deploys until the suite in section 5 ends. V8.4 and V8.5 wallets can move to it and keep their address: see section 5.
 
 ## 1. Pinned reference
 
@@ -103,8 +103,16 @@ At commit `afc97c8`, `scripts/ts/mainnet-declare-v8-6.ts` declares both classes 
 | `ShhhAccount` declared | 2026-12-29 | `0x5e28d16a86274a34f95337085912114bd6360db0daaccf28d918f554cc8ec77`, 40.13 STRK |
 | `InPlaceMover` declared | 2026-12-29 | `0x1d2480cc96100365376718e7177988e1aa6f9ebe7e2c5c74723b498fe5eff03`, 1.04 STRK |
 | Stage `now` | 2026-12-29 | 51 of 51, 7.38 STRK |
-| Stage `48h` | from 2026-12-31 05:07 UTC | pending |
-| Stage `9d` | 7 days after `48h` | pending |
+| Stage `48h` | 2026-12-31 | 67 of 67, 4.43 STRK |
+| Stage `9d` | from 2027-01-07 05:17 UTC | pending |
+
+What the `48h` stage showed on mainnet:
+
+- V8.5 and V8.4 wallets moved to V8.6 with the mover: same address and balance, and their old sessions, proposals and used nonces are refused.
+- A multisig of a STARK key, a passkey and MetaMask with two signatures: each pair pays and signs for the wallet. One owner alone, the same owner twice, or an owner with the guardian is refused.
+- A V8.4 multisig, where one owner alone got through, needs two signatures after moving.
+- An allowance granted by a session of the multisig is 0 when the transaction ends.
+- A recovery can't be finalized before its 7 days.
 
 All three stages pass on a local devnet forked from mainnet with the clock moved forward, the last two with the real wallets of the first.
 
